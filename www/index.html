@@ -111,7 +111,7 @@ body.wake .mark i{background:#7dffb0;box-shadow:0 0 14px #7dffb0}
 <label for="gk">Chave da API do Groq</label>
 <input id="gk" type="password" placeholder="gsk_…" autocomplete="off" spellcheck="false">
 <label for="gm">Modelo do Groq</label>
-<select id="gm"><option value="llama-3.3-70b-versatile">Llama 3.3 70B (mais inteligente)</option><option value="llama-3.1-8b-instant">Llama 3.1 8B (mais rápido, mais limite)</option></select>
+<select id="gm"><option value="llama-3.3-70b-versatile">Llama 3.3 70B (equilibrado)</option><option value="openai/gpt-oss-120b">GPT-OSS 120B (mais inteligente)</option><option value="llama-3.1-8b-instant">Llama 3.1 8B (mais rápido, mais limite)</option></select>
 <div class="btns"><button class="pri" id="gs" type="button">Salvar</button><button id="gd" type="button">Apagar chaves</button></div>
 <p>As chaves ficam salvas só neste aparelho e navegador. Chave do Claude: <a href="https://console.anthropic.com/settings/keys">console.anthropic.com</a> (paga por uso). Chave do Groq, grátis: <a href="https://console.groq.com/keys">console.groq.com/keys</a>. Se o cérebro preferido falhar, ele tenta o próximo automaticamente. Com a chave do Groq, o microfone também passa a funcionar fora do app.</p>
 <label>Memória (o que ele sabe sobre você)</label>
@@ -283,13 +283,19 @@ async function anthChat(msgs,signal){
   if(!r.ok){const e=new Error('http');e.status=r.status;e.who='Claude';throw e}
   const j=await r.json();return(j.content||[]).filter(c=>c.type==='text').map(c=>c.text).join('').trim()}
 const sysFull=()=>sys()+(rems.length?' Anotações sem hora: '+rems.join('; ')+'.':'');
-async function groqChat(msgs,signal){
-  const r=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',signal,headers:{'Content-Type':'application/json',Authorization:'Bearer '+gkey},body:JSON.stringify({model:webOn?'groq/compound-mini':gmodel,messages:msgs,temperature:.7,max_tokens:700})});
-  if(!r.ok){const e=new Error('http');e.status=r.status;e.who='Groq';throw e}
+async function groqChat(msgs,signal,model){
+  const search=webOn&&!model;const m=model||(search?'openai/gpt-oss-120b':gmodel);
+  const body=search?{model:m,messages:msgs,temperature:.7,max_completion_tokens:2048,tools:[{type:'browser_search'}],tool_choice:'required',reasoning_effort:'low'}
+                   :{model:m,messages:msgs,temperature:.7,max_completion_tokens:/gpt-oss/.test(m)?2048:800};
+  const r=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',signal,headers:{'Content-Type':'application/json',Authorization:'Bearer '+gkey},body:JSON.stringify(body)});
+  if(!r.ok){
+    if((r.status===404||r.status===400)&&m!=='llama-3.3-70b-versatile')return groqChat(msgs,signal,'llama-3.3-70b-versatile');
+    const e=new Error('http');e.status=r.status;e.who='Groq';throw e}
   const j=await r.json();return(j.choices&&j.choices[0]&&j.choices[0].message.content||'').trim()}
 function apiErr(e,b){const st=e&&e.status,who=b==='groq'?'Groq':'Claude';
   if(!st){if(b==='groq')groqOk=false;else anthOk=false;return null}
   if(st===401||st===403)return'A chave do '+who+' não funcionou. Confira nas configurações.';
+  if(st===404)return'O '+who+' não encontrou o modelo escolhido. Troque o modelo na engrenagem.';
   if(st===429)return'O '+who+' pediu uma pausa: muitas perguntas seguidas. Tenta de novo em um minutinho.';
   if(st===400&&b==='anthropic')return'O Claude recusou o pedido. Confira se a conta tem crédito e se o modelo está certo.';
   return'O '+who+' deu um erro agora ('+st+').'}
