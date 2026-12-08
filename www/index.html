@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Soaresszr</title>
+<meta name="claude:search" content="Soaresszr is a minimal, modern AI assistant interface built around a large animated 3D neural network that fills the screen and reacts to the pointer and to activity. You speak through the microphone or type commands in Portuguese in a floating bar and the reply appears as a subtitle under the core, spoken aloud. It answers any question, searches the web, opens sites like YouTube or WhatsApp with Claude or, with your own keys, the Claude API or Groq and can speak replies aloud. It resembles a sci-fi assistant like Jarvis, in deep black with glowing cyan light.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700&family=Orbitron:wght@700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: quiet, confident, almost silent machine; the network is the whole show.
+   IDEA: a living neural core floating in a dark room, nothing else on stage.
+   PICTURE: full-screen 3D sphere of neurons with firing synapses, breathing, following the pointer.
+   COLOUR and TYPE: black #030407, cyan #5ee1ff, white; amber #ffb75e while thinking. Orbitron wordmark, Manrope text.
+   LAYOUT: canvas fills the viewport; wordmark and clock in corners; subtitle under core; glass input bar at bottom. */
+:root{color-scheme:dark;--bg:#030407;--cy:#5ee1ff;--ink:#eef9ff;--dim:#8aa3b0;--glass:rgba(255,255,255,.05);--edge:rgba(255,255,255,.1);--warm:#ffb75e}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,system-ui,sans-serif;overflow:hidden}
+#cv{position:fixed;inset:0;width:100%;height:100%;display:block}
+.top{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:20px clamp(16px,4vw,40px);pointer-events:none}
+.mark{display:flex;align-items:center;gap:10px;font:700 18px Orbitron,sans-serif;letter-spacing:.02em}
+.mark i{width:9px;height:9px;border-radius:50%;background:var(--cy);box-shadow:0 0 14px var(--cy);transition:background .3s,box-shadow .3s}
+body.busy .mark i{background:var(--warm);box-shadow:0 0 14px var(--warm)}
+.time{text-align:right;font-variant-numeric:tabular-nums;color:var(--dim);font-size:14px}
+.time b{display:block;color:var(--ink);font-weight:500;font-size:20px}
+.sub{position:fixed;left:50%;bottom:150px;transform:translateX(-50%);width:min(760px,92vw);text-align:center;pointer-events:none}
+.sub .state{font-size:13px;color:var(--dim);margin-bottom:6px;transition:color .3s}
+body.busy .sub .state{color:var(--warm)}
+.sub p{margin:0;max-height:34vh;overflow-y:auto;pointer-events:auto;scrollbar-width:thin;font-size:clamp(18px,2.4vw,24px);font-weight:500;line-height:1.35;white-space:pre-wrap;text-wrap:balance;text-shadow:0 2px 20px #000;opacity:0;transform:translateY(8px);transition:opacity .5s,transform .5s}
+.sub p.on{opacity:1;transform:none}
+#act{display:none;margin:12px auto 0;pointer-events:auto;align-items:center;gap:8px;justify-content:center;flex-wrap:wrap}
+#act.on{display:flex}
+#act a{display:inline-flex;align-items:center;gap:8px;height:46px;padding:0 20px;border-radius:23px;background:var(--cy);color:#031015;font-weight:700;text-decoration:none;box-shadow:0 0 30px rgba(94,225,255,.35)}
+#act a.sec{background:var(--glass);color:var(--ink);border:1px solid var(--edge);box-shadow:none}
+#act button{width:40px;height:40px;border-radius:50%;border:1px solid var(--edge);background:transparent;color:var(--dim);cursor:pointer}
+.sub .you{display:none;font-size:14px;color:var(--dim);margin-bottom:4px;min-height:21px}
+.dock{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);width:min(720px,92vw);display:flex;flex-direction:column;gap:10px}
+.chips{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.chips button{height:34px;padding:0 14px;border-radius:17px;font:500 14px Manrope,sans-serif;color:var(--dim);background:var(--glass);border:1px solid var(--edge);cursor:pointer;backdrop-filter:blur(10px)}
+.chips button:hover{color:var(--ink);border-color:rgba(94,225,255,.4)}
+form{display:flex;align-items:center;gap:6px;padding:6px;border-radius:28px;background:rgba(18,24,30,.6);border:1px solid var(--edge);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:0 10px 40px rgba(0,0,0,.5)}
+form:focus-within{border-color:rgba(94,225,255,.45)}
+input{flex:1;height:44px;border:0;background:transparent;color:var(--ink);font:500 16px Manrope,sans-serif;padding:0 14px;outline:none}
+input::placeholder{color:#62767f}
+.ib{width:44px;height:44px;flex:none;border-radius:50%;border:0;display:grid;place-items:center;cursor:pointer;background:transparent;color:var(--dim)}
+.ib:hover,.ib[aria-pressed=true]{color:var(--cy);background:rgba(94,225,255,.1)}
+#mic[aria-pressed=true]{color:#031015;background:#ff5e7a;box-shadow:0 0 0 6px rgba(255,94,122,.18);animation:lis 1.2s infinite}@keyframes lis{50%{box-shadow:0 0 0 12px rgba(255,94,122,0)}}
+body.listen .mark i{background:#ff5e7a;box-shadow:0 0 14px #ff5e7a}
+.ib.send{background:var(--cy);color:#031015}
+.ib:focus-visible,.chips button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.ib svg{width:20px;height:20px}
+#hist{position:fixed;top:0;right:0;bottom:0;width:min(380px,92vw);background:rgba(8,12,16,.92);backdrop-filter:blur(18px);border-left:1px solid var(--edge);transform:translateX(100%);transition:transform .35s;display:flex;flex-direction:column;z-index:5}
+#hist.open{transform:none}
+#hist header{display:flex;justify-content:space-between;align-items:center;padding:18px 20px;border-bottom:1px solid var(--edge);font-weight:700}
+#log{flex:1;overflow-y:auto;padding:16px 20px;display:flex;flex-direction:column;gap:10px}
+.m{padding:9px 13px;border-radius:14px;max-width:88%;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px}
+.m.ai{background:rgba(94,225,255,.08);align-self:flex-start}
+.m.me{background:rgba(255,255,255,.08);align-self:flex-end}
+.hbtn{position:fixed;top:72px;right:clamp(16px,4vw,40px);pointer-events:auto}
+.gbtn{position:fixed;top:120px;right:clamp(16px,4vw,40px)}
+#cfg{position:fixed;top:0;right:0;bottom:0;width:min(400px,94vw);background:rgba(8,12,16,.95);backdrop-filter:blur(18px);border-left:1px solid var(--edge);transform:translateX(100%);transition:transform .35s;z-index:6;display:flex;flex-direction:column}
+#cfg.open{transform:none}
+#cfg header{display:flex;justify-content:space-between;align-items:center;padding:18px 20px;border-bottom:1px solid var(--edge);font-weight:700}
+#cfg .in{padding:18px 20px;display:flex;flex-direction:column;gap:12px;overflow-y:auto}
+#cfg label{font-size:14px;color:var(--dim)}
+#cfg input,#cfg select{flex:none;width:100%;height:46px;border-radius:12px;border:1px solid var(--edge);background:#0b1218;color:var(--ink);font:500 16px Manrope,sans-serif;padding:0 12px}
+#cfg .btns{display:flex;gap:8px}
+#cfg .btns button{flex:1;height:46px;border-radius:12px;border:1px solid var(--edge);font:700 15px Manrope,sans-serif;cursor:pointer;background:transparent;color:var(--ink)}
+#cfg .btns .pri{background:var(--cy);color:#031015;border:0}
+#cfg p{margin:0;font-size:14px;color:var(--dim)}
+#cfg a{color:var(--cy)}
+.tog{flex:none;height:48px;border-radius:12px;border:1px solid var(--edge);background:transparent;color:var(--ink);font:700 15px Manrope,sans-serif;cursor:pointer}
+.tog[aria-pressed=true]{background:rgba(94,225,255,.15);border-color:var(--cy);color:var(--cy)}
+.meml{flex:none;list-style:none;margin:0;padding:0;font-size:14px;max-height:160px;overflow:auto;border:1px solid var(--edge);border-radius:12px}
+.meml li{display:flex;justify-content:space-between;gap:8px;padding:8px 10px;border-bottom:1px solid var(--edge)}
+.meml li:last-child{border:0}.meml li.e{color:var(--dim)}
+.meml button{flex:none;width:32px;height:32px;border-radius:50%;border:1px solid var(--edge);background:transparent;color:var(--dim);cursor:pointer}
+body.wake .mark i{background:#7dffb0;box-shadow:0 0 14px #7dffb0}
+#brain{font-size:14px;padding:10px 12px;border-radius:12px;background:rgba(94,225,255,.08)}
+@media(max-width:600px){.sub{bottom:170px}.chips{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;padding-bottom:2px}.chips button{flex:none}}
+@media(prefers-reduced-motion:reduce){.sub p{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="cv" aria-label="Núcleo neural animado do Soaresszr"></canvas>
+<div class="top"><div class="mark"><i></i>SOARESSZR</div><div class="time"><b id="time">--:--</b><span id="date"></span></div></div>
+<button class="ib hbtn" id="hb" title="Histórico" aria-label="Abrir histórico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
+<div class="sub"><div class="you" id="you"></div><div class="state" id="st">Online</div><p id="say"></p><div id="act"></div></div>
+<div class="dock">
+  <div class="chips" id="chips"></div>
+  <form id="f" autocomplete="off">
+    <input id="q" placeholder="Pergunte qualquer coisa…" aria-label="Comando">
+    <button type="button" class="ib" id="mic" aria-pressed="false" title="Falar com o Soaresszr" aria-label="Falar por voz"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+    <button type="button" class="ib" id="voice" aria-pressed="true" title="Voz ligada (toque para silenciar)" aria-label="Voz ligada"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg></button>
+    <button type="submit" class="ib send" aria-label="Enviar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+  </form>
+</div>
+<button class="ib hbtn gbtn" id="gb" title="Configurações" aria-label="Configurações"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+<aside id="cfg" aria-label="Configurações"><header>Configurações<button class="ib" id="cx" aria-label="Fechar">✕</button></header>
+<div class="in">
+<div id="brain">Cérebro atual: …</div>
+<button type="button" id="wk" class="tog" aria-pressed="false">Ativação por voz: desligada</button>
+<p id="wkn">Com ela ligada, o app fica ouvindo e responde quando você diz “Soares”, sem tocar na tela. Funciona com o app aberto.</p>
+<label for="pv">Cérebro preferido</label>
+<select id="pv"><option value="anthropic">Claude (sua chave)</option><option value="groq">Groq (sua chave)</option><option value="app">Claude do app (só no app da Claude)</option></select>
+<label for="ak">Chave da API do Claude (Anthropic)</label>
+<input id="ak" type="password" placeholder="sk-ant-…" autocomplete="off" spellcheck="false">
+<label for="am">Modelo do Claude</label>
+<select id="am"><option value="claude-haiku-5-5">Claude Haiku 5.5 (rápido e barato)</option><option value="claude-sonnet-5-5">Claude Sonnet 5.5 (equilibrado)</option><option value="claude-opus-5-5">Claude Opus 5.5 (mais inteligente)</option></select>
+<label for="gk">Chave da API do Groq</label>
+<input id="gk" type="password" placeholder="gsk_…" autocomplete="off" spellcheck="false">
+<label for="gm">Modelo do Groq</label>
+<select id="gm"><option value="llama-3.3-70b-versatile">Llama 3.3 70B (mais inteligente)</option><option value="llama-3.1-8b-instant">Llama 3.1 8B (mais rápido, mais limite)</option></select>
+<div class="btns"><button class="pri" id="gs" type="button">Salvar</button><button id="gd" type="button">Apagar chaves</button></div>
+<p>As chaves ficam salvas só neste aparelho e navegador. Chave do Claude: <a href="https://console.anthropic.com/settings/keys">console.anthropic.com</a> (paga por uso). Chave do Groq, grátis: <a href="https://console.groq.com/keys">console.groq.com/keys</a>. Se o cérebro preferido falhar, ele tenta o próximo automaticamente. Com a chave do Groq, o microfone também passa a funcionar fora do app.</p>
+<label>Memória (o que ele sabe sobre você)</label>
+<ul id="memL" class="meml"></ul>
+<label>Lembretes e compromissos</label>
+<ul id="agL" class="meml"></ul>
+<div class="btns"><button id="memX" type="button">Apagar memória</button><button id="histX" type="button">Limpar conversa</button></div>
+<p id="appnote">Dentro do app da Claude, a página não consegue acessar as suas chaves; lá o cérebro é o Claude do app. Para usar as suas chaves, abra o Soaresszr direto no navegador.</p>
+</div></aside>
+<aside id="hist" aria-label="Histórico"><header>Histórico<button class="ib" id="hx" aria-label="Fechar">✕</button></header><div id="log"></div></aside>
+<script>
+{
+const $=id=>document.getElementById(id);
+let busy=0,voiceOn=true,timerEnd=0,cmdCount=0,energy=0;
+/* ---------- neural core ---------- */
+const cv=$('cv'),ctx=cv.getContext('2d');
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const N=matchMedia('(max-width:600px)').matches?170:260;
+const nodes=[],edges=[],pulses=[],dust=[];
+for(let i=0;i<N;i++){const y=1-(i/(N-1))*2,r=Math.sqrt(1-y*y),th=i*2.39996,k=Math.cbrt(.15+Math.random()*.85);nodes.push({x:Math.cos(th)*r*k,y:y*k,z:Math.sin(th)*r*k,f:0,ph:Math.random()*6.28,adj:[]})}
+for(let i=0;i<N;i++)for(let j=i+1;j<N;j++){const a=nodes[i],b=nodes[j];if(Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)<.27){edges.push([i,j]);a.adj.push(j);b.adj.push(i)}}
+for(let i=0;i<120;i++)dust.push({x:Math.random(),y:Math.random(),s:Math.random()*1.2+.2,v:Math.random()*.0003+.0001});
+let W=0,H=0,ry=0,rx=.3,mx=0,my=0,tmx=0,tmy=0,t=0;
+const size=()=>{const d=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*d;cv.height=H*d;ctx.setTransform(d,0,0,d,0,0)};
+const ro=new ResizeObserver(size);ro.observe(document.body);size();
+addEventListener('pointermove',e=>{tmx=(e.clientX/W-.5);tmy=(e.clientY/H-.5)});
+function fireFrom(i,depth){nodes[i].f=1;for(const j of nodes[i].adj)if(Math.random()<.5)pulses.push({a:i,b:j,t:0,s:.02+Math.random()*.025,d:depth})}
+function frame(){
+  t+=1/60;mx+=(tmx-mx)*.05;my+=(tmy-my)*.05;energy+=((busy?1:0)-energy)*.05;
+  const cx=W/2,cy=H*.42,R=Math.min(W,H*.78)*.36*(1+Math.sin(t*1.6)*.012+energy*.05);
+  ctx.fillStyle='#030407';ctx.fillRect(0,0,W,H);
+  const c1=busy?'255,183,94':'94,225,255';
+  // dust
+  for(const p of dust){if(!reduce)p.y-=p.v;if(p.y<0)p.y=1;ctx.fillStyle=`rgba(${c1},${.15+p.s*.15})`;ctx.fillRect(p.x*W,p.y*H,p.s,p.s)}
+  // glow
+  const g=ctx.createRadialGradient(cx,cy,0,cx,cy,R*1.9);g.addColorStop(0,`rgba(${c1},${.13+energy*.08})`);g.addColorStop(.5,`rgba(${c1},.03)`);g.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  if(!reduce)ry+=.0025+energy*.01;const ay=ry+mx*.8,ax=rx+my*.6;
+  const cY=Math.cos(ay),sY=Math.sin(ay),cX=Math.cos(ax),sX=Math.sin(ax);
+  const P=nodes.map(n=>{const w=1+Math.sin(t*2+n.ph)*.015;let x=n.x*w*cY-n.z*w*sY,z=n.x*w*sY+n.z*w*cY,y=n.y*w*cX-z*sX;z=n.y*w*sX+z*cX;const p=1.6/(2.4-z);return{x:cx+x*R*p,y:cy+y*R*p,z}});
+  // orbit ring
+  ctx.save();ctx.translate(cx,cy);ctx.scale(1,.28+my*.2);ctx.rotate(t*.15);ctx.strokeStyle=`rgba(${c1},.18)`;ctx.lineWidth=1;ctx.beginPath();ctx.arc(0,0,R*1.45,0,Math.PI*2);ctx.stroke();
+  ctx.fillStyle=`rgba(${c1},.9)`;ctx.beginPath();ctx.arc(R*1.45,0,2.5,0,7);ctx.fill();ctx.restore();
+  // edges
+  ctx.lineWidth=.7;
+  for(const[i,j]of edges){const a=P[i],b=P[j],zz=(a.z+b.z)/2,al=.03+(zz+1)*.07+(nodes[i].f+nodes[j].f)*.2;ctx.strokeStyle=`rgba(${c1},${al})`;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke()}
+  // pulses
+  if(!reduce&&Math.random()<.04+energy*.5)fireFrom((Math.random()*N)|0,busy?3:2);
+  ctx.globalCompositeOperation='lighter';
+  for(let k=pulses.length-1;k>=0;k--){const p=pulses[k];p.t+=p.s*(1+energy);
+    if(p.t>=1){pulses.splice(k,1);nodes[p.b].f=1;if(p.d>0&&pulses.length<500)fireFrom(p.b,p.d-1);continue}
+    const a=P[p.a],b=P[p.b],x=a.x+(b.x-a.x)*p.t,y=a.y+(b.y-a.y)*p.t,tx=a.x+(b.x-a.x)*Math.max(0,p.t-.25),ty=a.y+(b.y-a.y)*Math.max(0,p.t-.25);
+    const lg=ctx.createLinearGradient(tx,ty,x,y);lg.addColorStop(0,`rgba(${c1},0)`);lg.addColorStop(1,`rgba(${c1},.9)`);ctx.strokeStyle=lg;ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(tx,ty);ctx.lineTo(x,y);ctx.stroke();
+    ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(x,y,1.5,0,7);ctx.fill()}
+  // nodes
+  for(let i=0;i<N;i++){const p=P[i],n=nodes[i],d=(p.z+1)/2,s=.7+d*1.6+n.f*2.5;n.f*=.94;
+    if(n.f>.15){const gg=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,s*6);gg.addColorStop(0,`rgba(${c1},${n.f*.6})`);gg.addColorStop(1,`rgba(${c1},0)`);ctx.fillStyle=gg;ctx.beginPath();ctx.arc(p.x,p.y,s*6,0,7);ctx.fill()}
+    ctx.fillStyle=n.f>.15?'rgba(255,255,255,.95)':`rgba(${c1},${.25+d*.6})`;ctx.beginPath();ctx.arc(p.x,p.y,s,0,7);ctx.fill()}
+  // inner core
+  const cg=ctx.createRadialGradient(cx,cy,0,cx,cy,R*.22);cg.addColorStop(0,`rgba(255,255,255,${.35+energy*.3})`);cg.addColorStop(.3,`rgba(${c1},${.25+energy*.2})`);cg.addColorStop(1,`rgba(${c1},0)`);ctx.fillStyle=cg;ctx.beginPath();ctx.arc(cx,cy,R*.22*(1+Math.sin(t*3)*.06*(1+energy*2)),0,7);ctx.fill();
+  ctx.globalCompositeOperation='source-over';
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+/* ---------- clock ---------- */
+const pad=n=>String(n).padStart(2,'0');
+function tick(){const d=new Date();$('time').textContent=d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});$('date').textContent=d.toLocaleDateString('pt-BR',{weekday:'short',day:'numeric',month:'short'});
+  if(timerEnd){const r=Math.max(0,Math.round((timerEnd-Date.now())/1000));$('st').textContent='Timer · '+pad((r/60)|0)+':'+pad(r%60);if(!r){timerEnd=0;$('st').textContent='Online';say('Tempo esgotado, chefe. Seu timer terminou.')}}}
+setInterval(tick,1000);tick();
+setInterval(()=>{const now=Date.now();const due=sched.filter(x=>x.t<=now);if(!due.length)return;sched=sched.filter(x=>x.t>now);sv('sz-ag',sched);drawCfg();due.forEach(x=>{if(now-x.t<6e5)say('Chefe, lembrete: '+x.txt)})},5000);
+/* ---------- memory ---------- */
+let rems=[];try{rems=JSON.parse(localStorage.getItem('sz-rem')||'[]')}catch(e){}
+const saveR=()=>{try{localStorage.setItem('sz-rem',JSON.stringify(rems))}catch(e){}};
+const ld=(k,d)=>{try{return JSON.parse(localStorage.getItem(k)||'null')??d}catch(e){return d}},sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let mem=ld('sz-mem',[]),sched=ld('sz-ag',[]);
+function addMem(f){f=String(f).trim();if(!f||mem.some(x=>x.toLowerCase()===f.toLowerCase()))return;mem.push(f);while(mem.length>80)mem.shift();sv('sz-mem',mem);drawCfg()}
+const fmtWhen=t=>{const d=new Date(t),td=new Date();const same=d.toDateString()===td.toDateString(),tm=new Date(td.getTime()+864e5).toDateString()===d.toDateString();return(same?'hoje':tm?'amanhã':d.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'short'}))+' às '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})};
+function parseISO(x){const m=String(x).match(/(\d{4})-(\d{2})-(\d{2})[T ](\d{1,2}):(\d{2})/);return m?new Date(+m[1],m[2]-1,+m[3],+m[4],+m[5]).getTime():NaN}
+async function addSched(t,txt){if(!(t>Date.now()))return false;const id=(Date.now()%2e9)|0;sched.push({id,t,txt});sched.sort((a,b)=>a.t-b.t);sv('sz-ag',sched);drawCfg();
+  if(NATIVE&&NP.LocalNotifications){try{await NP.LocalNotifications.requestPermissions();await NP.LocalNotifications.schedule({notifications:[{id,title:'Soaresszr',body:txt,schedule:{at:new Date(t),allowWhileIdle:true}}]})}catch(e){}}
+  return true}
+function calUrl(t,mins,title){const f=d=>d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'T'+pad(d.getHours())+pad(d.getMinutes())+'00';const a=new Date(t),b=new Date(t+(mins||60)*6e4);
+  return'https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent(title)+'&dates='+f(a)+'/'+f(b)+'&ctz='+encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone||'America/Sao_Paulo')}
+function addEvent(t,mins,title){if(!(t>0))return;const u=calUrl(t,mins,title);if(!tryOpen(u))action([{url:u,label:'Salvar na agenda: '+title}]);addSched(t-15*6e4,'Daqui 15 minutos: '+title)}
+/* tags the AI writes at the end of an answer */
+function applyTags(out){let clean=String(out||'');
+  clean=clean.replace(/\[\[\s*(MEMORIA|MEMÓRIA|LEMBRETE|AGENDA|ESQUECER)\s*:\s*([^\]]*)\]\]/gi,(_,k,v)=>{k=norm(k);const parts=v.split('|').map(x=>x.trim());
+    if(k==='memoria')addMem(v);
+    else if(k==='esquecer'){const q=norm(v);mem=mem.filter(x=>!norm(x).includes(q));sv('sz-mem',mem);drawCfg()}
+    else if(k==='lembrete'){const t=parseISO(parts[0]);if(t>0)addSched(t,parts.slice(1).join(' | ')||'Lembrete');else if(parts[0])rems.unshift(v),saveR()}
+    else if(k==='agenda'){const t=parseISO(parts[0]);if(t>0)addEvent(t,+parts[1]||60,parts.slice(2).join(' ')||parts[1]||'Compromisso')}
+    return''});
+  return clean.replace(/\s{2,}/g,' ').trim()}
+/* simple time phrases for when there is no AI brain */
+function parseWhen(q){let m,t=null,rest=q;const now=new Date();
+  if(m=q.match(/daqui\s*(?:a\s*)?(\d+|uma|um|meia)\s*(minutos?|min|horas?|h)\b/)){const n=m[1]==='meia'?.5:/^um/.test(m[1])?1:+m[1];t=Date.now()+n*(/^h/.test(m[2])?36e5:6e4);rest=q.replace(m[0],'')}
+  else if(m=q.match(/(amanha\s*)?(?:as|a)\s*(\d{1,2})(?:[:h](\d{2}))?\s*(?:h|horas)?/)){const d=new Date(now);if(m[1])d.setDate(d.getDate()+1);d.setHours(+m[2],+(m[3]||0),0,0);if(!m[1]&&d<now)d.setDate(d.getDate()+1);t=d.getTime();rest=q.replace(m[0],'')}
+  return{t,rest:rest.replace(/\s{2,}/g,' ').trim()}}
+function drawCfg(){const li=(arr,fn,empty)=>arr.length?arr.map((x,i)=>{const l=document.createElement('li');const sp=document.createElement('span');sp.textContent=fn(x);const b=document.createElement('button');b.type='button';b.textContent='✕';b.dataset.i=i;l.append(sp,b);return l}):[Object.assign(document.createElement('li'),{className:'e',textContent:empty})];
+  if(!$('memL'))return;$('memL').replaceChildren(...li(mem,x=>x,'Nada ainda. Conte coisas sobre você.'));$('agL').replaceChildren(...li(sched,x=>fmtWhen(x.t)+' · '+x.txt,'Nenhum lembrete com hora.'))}
+/* ---------- capabilities ---------- */
+let ai=null,tts=null,dict=null,dictState='pending';
+const Cap=window.Capacitor,NATIVE=!!(Cap&&Cap.isNativePlatform&&Cap.isNativePlatform()),NP=NATIVE?new Proxy({}, {get:(t,n)=>Cap.Plugins&&Cap.Plugins[n]||(Cap.registerPlugin?(t[n]=t[n]||Cap.registerPlugin(n)):undefined)}):{};
+/* neural voice (Piper faber) inside the Android app; falls back to the phone's voice */
+let piperOk=null;if(NATIVE&&NP.PiperTts){try{NP.PiperTts.init().then(r=>{piperOk=!!(r&&r.ready)}).catch(()=>{piperOk=false})}catch(e){piperOk=false}}
+(async()=>{try{ai=await claude.use('sample')}catch(e){}})();
+(async()=>{try{tts=await claude.use('tts');if(tts)tts.onState(({state})=>{busy=state==='speaking'?1:0;document.body.classList.toggle('busy',!!busy);if(!timerEnd&&!listening)$('st').textContent=busy?'Falando…':'Online'})}catch(e){}})();
+(async()=>{try{dict=await claude.use('dictation')}catch(e){}dictState=dict?'yes':'no';try{if(dict){dict.onPartial(()=>{});dict.onFinal(({text})=>{heard+=text+' '});dict.onState(({state})=>{setListen(state==='listening');if(state==='idle'){const v=heard.trim();heard='';if(v){voiceOn=true;$('voice').setAttribute('aria-pressed',true);send(v)}}})}}catch(e){}})();
+/* ---------- conversation ---------- */
+const hist=ld('sz-hist',[]).slice(-16);let heard='',ctrl=null;const saveH=()=>sv('sz-hist',hist.slice(-16));
+function log(text,who){const d=document.createElement('div');d.className='m '+who;d.textContent=text;$('log').appendChild(d);$('log').scrollTop=1e9}
+function speak(s){if(!voiceOn||!s)return;s=s.slice(0,1900);
+  if(NATIVE){const T=NP.TextToSpeech,PT=NP.PiperTts;busy=1;if(!timerEnd&&!listening)$('st').textContent='Falando…';
+    const sys=()=>T.stop().catch(()=>{}).then(()=>T.speak({text:s,lang:'pt-BR',rate:1.05,pitch:.95}));
+    const run=PT&&piperOk!==false?PT.speak({text:s.replace(/[*_#`]/g,''),speed:1.0}).catch(()=>{piperOk=false;return sys()}):sys();
+    run.catch(()=>{}).then(()=>{busy=0;if(!timerEnd&&!listening)$('st').textContent='Online'});return}
+  if(tts){tts.speak(s,{voice:'glassy',language:'pt-BR'}).catch(()=>{});return}
+  busy=1;try{const u=new SpeechSynthesisUtterance(s);u.lang='pt-BR';u.rate=1.05;u.pitch=.9;u.onstart=()=>{busy=1;if(!timerEnd)$('st').textContent='Falando…'};u.onend=()=>{busy=0;if(!timerEnd)$('st').textContent='Online'};speechSynthesis.cancel();speechSynthesis.speak(u);setTimeout(()=>{if(!speechSynthesis.speaking)busy=0},Math.max(3000,s.length*90))}catch(e){busy=0}}
+function stopSpeak(){if(NATIVE){try{NP.PiperTts&&NP.PiperTts.stop().catch(()=>{})}catch(e){}NP.TextToSpeech.stop().catch(()=>{});return}try{tts&&tts.stop()}catch(e){}try{speechSynthesis.cancel()}catch(e){}}
+function think(on,label){busy=on?1:0;document.body.classList.toggle('busy',on);if(!timerEnd)$('st').textContent=on?(label||'Pensando…'):'Online';if(on)for(let i=0;i<6;i++)fireFrom((Math.random()*N)|0,4)}
+const canTalk=()=>voiceOn&&(NATIVE||tts||'speechSynthesis' in window);
+function show(s,force){if(!force&&canTalk()){$('say').classList.remove('on');return}$('say').textContent=s;$('say').classList.add('on')}
+function say(s){think(true,'Processando…');$('say').classList.remove('on');setTimeout(()=>{show(s);log(s,'ai');speak(s);think(false)},450+Math.min(700,s.length*6))}
+const jokes=['Por que o computador foi ao médico? Porque estava com vírus.','Eu ia contar uma piada sobre UDP, mas não sei se você ia receber.','Existem 10 tipos de pessoas: as que entendem binário e as que não entendem.'];
+const norm=s=>s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').trim();
+function calc(s){let e=s.replace(/,/g,'.').replace(/x/g,'*').replace(/(\d+(?:\.\d+)?)\s*%\s*de\s*(\d+(?:\.\d+)?)/g,'($1/100*$2)').replace(/\bmais\b/g,'+').replace(/\bmenos\b/g,'-').replace(/\bvezes\b/g,'*').replace(/\bdividido por\b/g,'/').replace(/\^/g,'**');
+  if(!/^[\d+\-*/().\s]+$/.test(e)||!/\d/.test(e))return null;try{const v=Function('"use strict";return('+e+')')();return Number.isFinite(v)?Math.round(v*1e8)/1e8:null}catch(x){return null}}
+function startTimer(sec){timerEnd=Date.now()+sec*1000;return`Timer de ${sec>=60?Math.round(sec/60)+' min':sec+' s'} iniciado.`}
+function local(raw){const q=norm(raw);let m;
+  if(/^(oi|ola|e ai|eae|fala|bom dia|boa tarde|boa noite|opa)/.test(q)){const h=new Date().getHours();return(h<12?'Bom dia':h<18?'Boa tarde':'Boa noite')+', chefe. Todos os sistemas operando.'}
+  if(/quem e voce|seu nome|como se chama/.test(q))return'Eu sou o Soaresszr, seu assistente neural pessoal.';
+  if(/\bhoras?\b|que horas/.test(q))return'Agora são '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+'.';
+  if(/\bdata\b|que dia|hoje e/.test(q))return'Hoje é '+new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+'.';
+  if(m=q.match(/timer\s*(?:de\s*)?(\d+)\s*(min|minutos?|s|seg|segundos?)?/)){const n=+m[1];return startTimer(/^s/.test(m[2]||'')?n:n*60)}
+  if(m=q.match(/^(?:lembra|guarda|anota|grava|memoriza)\s+que\s+(.+)/)){addMem(raw.replace(/^\s*\S+\s+que\s+/i,''));return'Guardado na memória, chefe.'}
+  if(/o que voce (sabe|lembra) (sobre|de) mim/.test(q))return mem.length?'Eu sei que: '+mem.join('; ')+'.':'Ainda não sei nada sobre você.';
+  if(m=raw.match(/lembr(?:ar|e)(?:-me)?\s+(?:de\s+|que\s+)?(.+)/i)){const w=parseWhen(norm(m[1]));if(w.t){addSched(w.t,w.rest||m[1]);return'Combinado, te lembro '+fmtWhen(w.t)+'.'}rems.unshift(m[1].trim());saveR();return'Anotado: '+m[1].trim()+'.'}
+  if(/^lembretes|meus lembretes/.test(q))return rems.length?'Seus lembretes: '+rems.join(' · '):'Você não tem lembretes.';
+  if(/piada/.test(q))return jokes[(Math.random()*jokes.length)|0];
+  const v=calc(q.replace(/^(quanto e|calcule|calcula|calcular|resolve)\s*/,'').replace(/\?$/,''));if(v!==null)return'Resultado: '+v.toLocaleString('pt-BR',{maximumFractionDigits:8});
+  return'Meu cérebro completo não está disponível aqui, então só sei comandos simples: hora, data, contas, timer, lembretes e piadas.'}
+const tools=[
+ {name:'definir_timer',description:'Inicia um timer na tela do usuário.',inputSchema:{type:'object',properties:{segundos:{type:'number'}},required:['segundos']},execute:({segundos})=>startTimer(Math.max(1,Math.round(segundos)))},
+ {name:'adicionar_lembrete',description:'Guarda um lembrete do usuário.',inputSchema:{type:'object',properties:{texto:{type:'string'}},required:['texto']},execute:({texto})=>{rems.unshift(String(texto));saveR();return'ok'}},
+ {name:'listar_lembretes',description:'Lista os lembretes guardados.',inputSchema:{type:'object',properties:{}},execute:()=>rems.length?rems:'nenhum'},
+ {name:'apagar_lembretes',description:'Apaga todos os lembretes.',inputSchema:{type:'object',properties:{}},execute:()=>{rems=[];saveR();return'ok'}}];
+const sys=()=>`Você é o Soaresszr, um assistente pessoal de IA no estilo Jarvis, criado para o Soares. Fale em português do Brasil, com personalidade: confiante, prestativo, levemente espirituoso, chamando o usuário de "chefe" às vezes. Responda qualquer pergunta com conhecimento real e raciocínio cuidadoso. Suas respostas podem ser lidas em voz alta, então seja direto: normalmente 1 a 4 frases, sem markdown, sem listas com símbolos, sem emojis. Se pedirem algo longo (explicação, texto, código), pode se estender. Agora: ${new Date().toLocaleString('pt-BR',{dateStyle:'full',timeStyle:'short'})} (formato ISO local: ${(d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes()))(new Date())}). ${mem.length?'O que você sabe sobre o chefe: '+mem.join('; ')+'.':'Você ainda não sabe nada pessoal sobre o chefe.'} ${sched.length?'Lembretes marcados: '+sched.map(x=>fmtWhen(x.t)+' '+x.txt).join('; ')+'.':''} AÇÕES: você controla o celular escrevendo marcadores no FIM da resposta (eles não são lidos em voz alta). Quando o chefe contar algo duradouro sobre ele (nome, gostos, pessoas, rotina, metas), guarde com [[MEMORIA: fato curto]]. Para esquecer algo: [[ESQUECER: palavra]]. Para lembrar numa hora: [[LEMBRETE: AAAA-MM-DDTHH:MM | texto]]. Para compromisso na agenda: [[AGENDA: AAAA-MM-DDTHH:MM | duração em minutos | título]]. Calcule datas a partir de agora. Confirme em uma frase o que fez. Nunca escreva os marcadores no meio do texto. ${webLive?'Você pode pesquisar na internet quando precisar de informação atual; cite de onde veio de forma curta.':'Você não tem acesso à internet nesta resposta; se algo depende de notícias atuais, diga isso e sugira tocar no botão de pesquisa no Google.'}`;
+/* ---------- Groq ---------- */
+let gkey='',gmodel='llama-3.3-70b-versatile',groqOk=true,akey='',amodel='claude-haiku-5-5',anthOk=true,pref='anthropic';
+try{const c=JSON.parse(localStorage.getItem('sz-groq')||'{}');gkey=c.k||'';gmodel=c.m||gmodel}catch(e){}
+try{const c=JSON.parse(localStorage.getItem('sz-anth')||'{}');akey=c.k||'';amodel=c.m||amodel;pref=c.p||pref}catch(e){}
+const useGroq=()=>!!gkey&&groqOk,useAnth=()=>!!akey&&anthOk;
+function order(){const all=pref==='groq'?['groq','anthropic','app']:pref==='app'?['app','anthropic','groq']:['anthropic','groq','app'];return all.filter(b=>b==='groq'?useGroq():b==='anthropic'?useAnth():!!ai)}
+const NAMES={anthropic:'Claude (sua chave)',groq:'Groq',app:'Claude do app'};
+function brainLabel(){const o=order();$('brain').textContent='Cérebro atual: '+(o.length?NAMES[o[0]]+(o.length>1?' · reserva: '+o.slice(1).map(b=>NAMES[b]).join(', '):''):'comandos básicos (sem IA)')}
+$('gk').value=gkey;$('gm').value=gmodel;$('ak').value=akey;$('am').value=amodel;$('pv').value=pref;
+$('gb').addEventListener('click',()=>{brainLabel();$('cfg').classList.add('open')});$('cx').addEventListener('click',()=>$('cfg').classList.remove('open'));
+$('gs').addEventListener('click',()=>{gkey=$('gk').value.trim();gmodel=$('gm').value;akey=$('ak').value.trim();amodel=$('am').value;pref=$('pv').value;groqOk=anthOk=true;
+  try{localStorage.setItem('sz-groq',JSON.stringify({k:gkey,m:gmodel}));localStorage.setItem('sz-anth',JSON.stringify({k:akey,m:amodel,p:pref}))}catch(e){}
+  brainLabel();$('cfg').classList.remove('open');const o=order();const m=o.length?'Pronto, chefe. Cérebro: '+NAMES[o[0]]+'.':'Nenhuma chave salva.';show(m,true);speak(m)});
+$('memL').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;mem.splice(+b.dataset.i,1);sv('sz-mem',mem);drawCfg()});
+$('agL').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const x=sched.splice(+b.dataset.i,1)[0];sv('sz-ag',sched);drawCfg();if(NATIVE&&x&&NP.LocalNotifications)NP.LocalNotifications.cancel({notifications:[{id:x.id}]}).catch(()=>{})});
+$('memX').addEventListener('click',()=>{mem=[];sv('sz-mem',mem);drawCfg()});
+$('histX').addEventListener('click',()=>{hist.length=0;saveH();$('log').textContent=''});
+drawCfg();
+$('gd').addEventListener('click',()=>{gkey=akey='';$('gk').value=$('ak').value='';try{localStorage.removeItem('sz-groq');localStorage.removeItem('sz-anth')}catch(e){}brainLabel()});
+async function anthChat(msgs,signal){
+  const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal,headers:{'content-type':'application/json','x-api-key':akey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+    body:JSON.stringify(Object.assign({model:amodel,max_tokens:900,system:sysFull(),messages:msgs},webOn?{tools:[{type:'web_search_20250305',name:'web_search',max_uses:3}]}:{}))});
+  if(!r.ok){const e=new Error('http');e.status=r.status;e.who='Claude';throw e}
+  const j=await r.json();return(j.content||[]).filter(c=>c.type==='text').map(c=>c.text).join('').trim()}
+const sysFull=()=>sys()+(rems.length?' Anotações sem hora: '+rems.join('; ')+'.':'');
+async function groqChat(msgs,signal){
+  const r=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',signal,headers:{'Content-Type':'application/json',Authorization:'Bearer '+gkey},body:JSON.stringify({model:webOn?'groq/compound-mini':gmodel,messages:msgs,temperature:.7,max_tokens:700})});
+  if(!r.ok){const e=new Error('http');e.status=r.status;e.who='Groq';throw e}
+  const j=await r.json();return(j.choices&&j.choices[0]&&j.choices[0].message.content||'').trim()}
+function apiErr(e,b){const st=e&&e.status,who=b==='groq'?'Groq':'Claude';
+  if(!st){if(b==='groq')groqOk=false;else anthOk=false;return null}
+  if(st===401||st===403)return'A chave do '+who+' não funcionou. Confira nas configurações.';
+  if(st===429)return'O '+who+' pediu uma pausa: muitas perguntas seguidas. Tenta de novo em um minutinho.';
+  if(st===400&&b==='anthropic')return'O Claude recusou o pedido. Confira se a conta tem crédito e se o modelo está certo.';
+  return'O '+who+' deu um erro agora ('+st+').'}
+function groqErr(e){return apiErr(e,'groq')}
+/* ---------- open & search ---------- */
+let webOn=false,webLive=false;
+const SITES={youtube:'https://www.youtube.com',google:'https://www.google.com',whatsapp:'https://web.whatsapp.com',zap:'https://web.whatsapp.com',instagram:'https://www.instagram.com',insta:'https://www.instagram.com',facebook:'https://www.facebook.com',tiktok:'https://www.tiktok.com',spotify:'https://open.spotify.com',netflix:'https://www.netflix.com',gmail:'https://mail.google.com',email:'https://mail.google.com','e-mail':'https://mail.google.com',maps:'https://maps.google.com',mapa:'https://maps.google.com','google maps':'https://maps.google.com',twitter:'https://x.com',x:'https://x.com',github:'https://github.com',twitch:'https://www.twitch.tv','mercado livre':'https://www.mercadolivre.com.br',shopee:'https://shopee.com.br',amazon:'https://www.amazon.com.br',globo:'https://g1.globo.com',g1:'https://g1.globo.com',claude:'https://claude.ai',chatgpt:'https://chatgpt.com',drive:'https://drive.google.com',agenda:'https://calendar.google.com',calendario:'https://calendar.google.com',tradutor:'https://translate.google.com',linkedin:'https://www.linkedin.com',pinterest:'https://www.pinterest.com',discord:'https://discord.com/app',telegram:'https://web.telegram.org',ifood:'https://www.ifood.com.br',uber:'https://m.uber.com'};
+const NICE={youtube:'YouTube',whatsapp:'WhatsApp',zap:'WhatsApp',instagram:'Instagram',insta:'Instagram',tiktok:'TikTok',github:'GitHub',g1:'G1',chatgpt:'ChatGPT',ifood:'iFood'};
+const cap=w=>NICE[w]||w.replace(/\b\w/g,c=>c.toUpperCase());
+const gSearch=q=>'https://www.google.com/search?q='+encodeURIComponent(q);
+function action(links){const a=$('act');a.textContent='';links.forEach((l,i)=>{const e=document.createElement('a');e.href=l.url;e.target='_blank';e.rel='noopener';e.textContent='↗ '+l.label;if(i)e.className='sec';e.addEventListener('click',()=>setTimeout(()=>a.classList.remove('on'),300));a.appendChild(e)});
+  const x=document.createElement('button');x.type='button';x.textContent='✕';x.setAttribute('aria-label','Fechar');x.onclick=()=>a.classList.remove('on');a.appendChild(x);a.classList.add('on')}
+function tryOpen(url){if(NATIVE){NP.AppLauncher.openUrl({url}).catch(()=>{});return true}try{const w=window.open(url,'_blank');if(w){try{w.opener=null}catch(e){}return true}}catch(e){}return false}
+function openIntent(raw){const q=norm(raw).replace(/[?.!]+$/,'');let m;
+  if(m=q.match(/^(?:toca|toque|tocar|bota|coloca|poe)\s+(.+?)(?:\s+no\s+(youtube|spotify))?$/)){const svc=m[2]||'youtube',t=m[1];const url=svc==='spotify'?'https://open.spotify.com/search/'+encodeURIComponent(t):'https://www.youtube.com/results?search_query='+encodeURIComponent(t);return{url,label:(svc==='spotify'?'Spotify':'YouTube')+': '+t,say:'Bora, chefe. '+t+' no '+(svc==='spotify'?'Spotify':'YouTube')+'.'}}
+  if(m=q.match(/^(?:como chego|como chegar|rota|caminho)\s+(?:a|ao|na|no|em|para|pra|ate)?\s*(.+)$/)){return{url:'https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(m[1]),label:'Rota até '+m[1],say:'Abrindo a rota até '+m[1]+'.'}}
+  if(m=q.match(/^(?:abre|abra|abrir|abri|entra|entre|entrar|vai|va|acessa|acesse|acessar)\s+(?:no|na|o|a|em|pra|para|pro)?\s*(.+)$/)){let t=m[1].trim().replace(/^(site|app|aplicativo)\s+(do|da|de)?\s*/,'');
+    if(SITES[t])return{url:SITES[t],label:'Abrir '+cap(t),say:'Abrindo o '+cap(t)+', chefe.'};
+    if(/^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(t))return{url:'https://'+t.replace(/^https?:\/\//,''),label:'Abrir '+t,say:'Abrindo '+t+'.'};
+    return{url:gSearch(t),label:'Procurar '+t,say:'Não conheço esse site, então vou procurar '+t+' no Google.'}}
+  return null}
+const searchRe=/^(?:pesquis[ae]r?|pesquisa|procur[ae]r?|busc[ae]r?|googl[ae]r?|ve(?:r)?\s+(?:na internet|no google)|me (?:diga|fala) as noticias|noticias)\s*(?:sobre|por|de|a respeito de|na internet|no google)?\s*/;
+function isSearch(raw){const q=norm(raw);return searchRe.test(q)||/(noticias?|hoje|agora|atual|ultim[ao]s?|cotacao|placar|resultado do jogo|previsao do tempo|clima em|tempo em|preco d[oa])/.test(q)}
+function searchTerm(raw){return norm(raw).replace(searchRe,'').replace(/^(o|a|os|as)\s+/,'').replace(/[?.!]+$/,'').trim()||raw}
+/* intents that always run on the device */
+function devIntent(raw){const q=norm(raw);
+  if(/^(timer|cronometro)\s*(de\s*)?\d|^(liga|inicia|poe|coloca)\s+(um\s+)?timer/.test(q))return local(raw);
+  if(/^(meus )?lembretes$|quais (sao )?(os )?meus lembretes|o que (eu )?tenho (pra|para) hoje/.test(q)){const a=sched.map(x=>fmtWhen(x.t)+': '+x.txt),b=rems;return a.length||b.length?'Seus lembretes: '+[...a,...b].join('; ')+'.':'Você não tem lembretes, chefe.'}
+  if(/apagar lembretes|limpar lembretes/.test(q)){rems=[];saveR();sched=[];sv('sz-ag',sched);drawCfg();return'Lembretes apagados.'}
+  if(/^esquece tudo|apaga(r)? (a |sua )?memoria/.test(q)){mem=[];sv('sz-mem',mem);drawCfg();return'Memória apagada, chefe. Começando do zero.'}
+  if(!order().length)return local(raw);
+  return null}
+async function ask(v){
+  $('act').classList.remove('on');
+  const o=openIntent(v);if(o){const ok=tryOpen(o.url);if(!ok)action([{url:o.url,label:o.label}]);return say(ok?o.say:o.say+' Toque no botão pra abrir.')}
+  const d=devIntent(v);if(d)return say(d);
+  webOn=isSearch(v);const term=webOn?searchTerm(v):'';
+  if(ctrl)ctrl.abort();ctrl=new AbortController();const my=ctrl;
+  hist.push({role:'user',content:v});while(hist.length>16)hist.shift();saveH();
+  think(true);$('say').classList.remove('on');
+  const done=raw=>{const out=applyTags(raw)||'Feito, chefe.';hist.push({role:'assistant',content:out});saveH();show(out);log(out,'ai');think(false);speak(out);if(webOn)action([{url:gSearch(term),label:'Ver no Google'}])};
+  let lastMsg='';
+  for(const b of order()){
+    if(my!==ctrl)return;webLive=webOn&&b!=='app';
+    try{
+      if(b==='anthropic'){const out=await anthChat(hist,my.signal);if(my!==ctrl)return;return done(out)}
+      if(b==='groq'){const out=await groqChat([{role:'system',content:sysFull()},...hist],my.signal);if(my!==ctrl)return;return done(out)}
+      let got='';
+      const r=await ai([{role:'user',content:sys()+'\n\n(Início da conversa)'},{role:'assistant',content:'Entendido, chefe.'},...hist],{signal:my.signal,cache:false,modelTier:'default',tools,
+        onText:({text})=>{if(my!==ctrl)return;got=text;if(text&&text!=='Thinking...')show(text.replace(/\[\[[^\]]*\]?\]?/g,''))}});
+      if(my!==ctrl)return;return done((r.text||got).trim())}
+    catch(e){if(my!==ctrl||(e&&e.name==='AbortError'))return;
+      if(b==='app'){if(e&&e.code==='not_granted')ai=null;lastMsg=e&&e.code==='rate_limited'?'Muitas perguntas seguidas, chefe. Me dá alguns segundos.':'';continue}
+      const m=apiErr(e,b);if(m)lastMsg=m;}
+  }
+  hist.pop();think(false);
+  const fb=lastMsg||local(v);show(fb,true);log(fb,'ai');speak(fb);if(webOn)action([{url:gSearch(term),label:'Ver no Google'}])}
+function send(v){stopSpeak();log(v,'me');$('q').value='';cmdCount++;ask(v)}
+$('f').addEventListener('submit',e=>{e.preventDefault();const v=$('q').value.trim();if(v)send(v)});
+$('voice').addEventListener('click',()=>{voiceOn=!voiceOn;$('voice').setAttribute('aria-pressed',voiceOn);if(voiceOn){$('say').classList.remove('on');speak('Voz ativada.')}else{stopSpeak();const l=[...document.querySelectorAll('.m.ai')].pop();if(l)show(l.textContent)}});
+$('hb').addEventListener('click',()=>$('hist').classList.add('open'));$('hx').addEventListener('click',()=>$('hist').classList.remove('open'));
+const quick=['Abre o YouTube','Pesquisa as notícias de hoje','Toca música relaxante','Timer 5 minutos','Me explica buracos negros'];
+$('chips').innerHTML=quick.map(c=>`<button type="button">${c}</button>`).join('');
+$('chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$('q').value=b.textContent;$('f').requestSubmit()});
+/* ---------- voice input ---------- */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,listening=false;
+function setListen(on){listening=on;$('mic').setAttribute('aria-pressed',on);document.body.classList.toggle('listen',on);if(!timerEnd)$('st').textContent=on?'Ouvindo…':'Online';if(on){stopSpeak();for(let i=0;i<4;i++)fireFrom((Math.random()*N)|0,3)}}
+const NOMIC='O microfone não funciona neste app. Toque na caixa de texto e use o microfone do teclado do celular, ou abra o Soaresszr no Chrome do computador.';
+function micFail(msg){setListen(false);show(msg,true);speak(msg);$('q').focus()}
+$('mic').addEventListener('click',()=>{
+  wakeStop();awaitCmd=0;
+  if(NATIVE)return nativeMic();
+  if(dict){if(listening){dict.stop().catch(()=>{});return}stopSpeak();heard='';dict.start().catch(e=>{const c=e&&e.code;micFail(c==='not_granted'?'Você não deu permissão pro microfone. Libere nas configurações do navegador, ou use o microfone do teclado.':c==='dismissed'?'Toque no microfone de novo e aceite o pedido de permissão.':NOMIC)});return}
+  if(gkey&&groqOk&&navigator.mediaDevices&&window.MediaRecorder&&!dict)return whisper();
+  if(dictState==='pending'&&typeof claude!=='undefined'){show('Ligando o microfone… toque de novo em um segundo.',true);return}
+  if(!SR)return micFail(NOMIC);
+  if(listening){try{rec.stop()}catch(e){}return}
+  stopSpeak();rec=new SR();rec.lang='pt-BR';rec.interimResults=true;let final='';
+  rec.onresult=e=>{let txt='';for(const r of e.results){txt+=r[0].transcript;if(r.isFinal)final=txt}};
+  rec.onerror=e=>micFail(e.error==='no-speech'?'Não ouvi nada. Toque no microfone e fale de novo.':NOMIC);
+  rec.onend=()=>{setListen(false);const v=final.trim();if(v){voiceOn=true;$('voice').setAttribute('aria-pressed',true);send(v)}};
+  try{rec.start();setListen(true)}catch(e){micFail(NOMIC)}
+});
+async function nativeMic(){const S=NP.SpeechRecognition;await new Promise(r=>setTimeout(r,250));
+  if(listening){S.stop().catch(()=>{});return}
+  try{const p=await S.requestPermissions();if(p&&p.speechRecognition&&p.speechRecognition!=='granted')return micFail('Preciso da permissão do microfone. Libere nas configurações do Android.')}catch(e){}
+  stopSpeak();setListen(true);
+  try{const r=await S.start({language:'pt-BR',maxResults:1,partialResults:false,popup:false});setListen(false);
+    const t=(r&&r.matches&&r.matches[0]||'').trim();if(t){voiceOn=true;$('voice').setAttribute('aria-pressed',true);send(t)}else show('Não entendi. Fala de novo?',true)}
+  catch(e){setListen(false);const m=String(e&&e.message||'');show(/no match|No match|7/.test(m)?'Não ouvi nada. Toque no microfone e fala de novo.':'O microfone deu um erro: '+m,true)}}
+/* ---------- wake word ---------- */
+const WAKE=/\b(soar\w*|suar\w*|jarvis)\b/;
+let wakeOn=!!ld('sz-wake',false),wakeRun=false,wakeTxt='',wakeHit=false,awaitCmd=0,wakeL=false,wrec=null,wakeFails=0;
+function wakeUI(){$('wk').setAttribute('aria-pressed',wakeOn);$('wk').textContent='Ativação por voz: '+(wakeOn?'ligada':'desligada');document.body.classList.toggle('wake',wakeOn&&wakeRun&&!listening)}
+const wakeAvail=()=>NATIVE||(!!SR&&!dict&&typeof claude==='undefined');
+function afterWake(t){const n=norm(t),m=n.match(WAKE);return m?n.slice(m.index+m[0].length).replace(/^[\s,.!?]+/,'').trim():''}
+function wakeEnd(){if(!wakeRun)return;wakeRun=false;wakeUI();const t=wakeTxt.trim();wakeTxt='';
+  if(awaitCmd&&Date.now()<awaitCmd&&t){awaitCmd=0;voiceOn=true;return send(t)}
+  if(wakeHit){wakeHit=false;const c=afterWake(t);if(c.length>2){voiceOn=true;send(c)}else{awaitCmd=Date.now()+9000;speak('Pois não, chefe?')}}}
+async function wakeStart(){if(!wakeOn||wakeRun||listening||busy||document.hidden)return;wakeRun=true;wakeTxt='';wakeHit=false;wakeUI();
+  const hit=t=>{wakeTxt=t;if(!wakeHit&&WAKE.test(norm(t))){wakeHit=true;if(!timerEnd)$('st').textContent='Ouvindo você…';for(let i=0;i<5;i++)fireFrom((Math.random()*N)|0,3)}};
+  if(NATIVE){const S=NP.SpeechRecognition;
+    if(!wakeL){wakeL=true;S.addListener('partialResults',d=>{if(wakeRun)hit((d.matches&&d.matches[0])||'')});S.addListener('listeningState',d=>{if(d.status==='stopped')setTimeout(wakeEnd,250)})}
+    try{const p=await S.requestPermissions();if(p&&p.speechRecognition&&p.speechRecognition!=='granted'){wakeOn=false;wakeRun=false;wakeUI();return show('Sem permissão do microfone, a ativação por voz foi desligada.',true)}
+      await S.start({language:'pt-BR',maxResults:1,partialResults:true,popup:false});wakeFails=0}
+    catch(e){wakeRun=false;wakeUI();if(++wakeFails>5){wakeOn=false;sv('sz-wake',false);wakeUI();show('A ativação por voz deu erro e foi desligada.',true)}}
+    return}
+  try{wrec=new SR();wrec.lang='pt-BR';wrec.interimResults=true;wrec.continuous=false;
+    wrec.onresult=e=>{let t='';for(const r of e.results)t+=r[0].transcript;hit(t)};
+    wrec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){wakeOn=false;sv('sz-wake',false);show('O microfone está bloqueado aqui, então a ativação por voz não funciona nesta tela.',true)}};
+    wrec.onend=()=>setTimeout(wakeEnd,150);wrec.start()}catch(e){wakeRun=false;wakeUI()}}
+function wakeStop(){if(!wakeRun)return;wakeRun=false;try{NATIVE?NP.SpeechRecognition.stop().catch(()=>{}):wrec&&wrec.abort()}catch(e){}wakeUI()}
+setInterval(wakeStart,1200);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)wakeStop()});
+$('wk').addEventListener('click',()=>{if(!wakeAvail()){show('A ativação por voz funciona no app do Android e no Chrome do computador.',true);return}wakeOn=!wakeOn;sv('sz-wake',wakeOn);if(!wakeOn)wakeStop();wakeUI();if(wakeOn){$('cfg').classList.remove('open');speak('Ativação ligada. É só dizer Soares.')}});
+wakeUI();
+let mr=null,mrT=0;
+async function whisper(){
+  if(mr&&mr.state==='recording'){mr.stop();return}
+  let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){return micFail('Não consegui acessar o microfone. Libere a permissão do microfone pro navegador.')}
+  stopSpeak();const chunks=[];mr=new MediaRecorder(stream);
+  mr.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+  mr.onstop=async()=>{clearTimeout(mrT);stream.getTracks().forEach(t=>t.stop());setListen(false);
+    const blob=new Blob(chunks,{type:mr.mimeType||'audio/webm'});if(blob.size<2000)return show('Não ouvi nada. Toque no microfone e fale de novo.',true);
+    think(true,'Entendendo…');
+    try{const fd=new FormData();fd.append('file',blob,'voz.'+(/mp4/.test(blob.type)?'mp4':/ogg/.test(blob.type)?'ogg':'webm'));fd.append('model','whisper-large-v3-turbo');fd.append('language','pt');
+      const r=await fetch('https://api.groq.com/openai/v1/audio/transcriptions',{method:'POST',headers:{Authorization:'Bearer '+gkey},body:fd});
+      if(!r.ok){const e=new Error('http');e.status=r.status;throw e}
+      const t=((await r.json()).text||'').trim();think(false);if(t){voiceOn=true;$('voice').setAttribute('aria-pressed',true);send(t)}else show('Não entendi. Fala de novo?',true)}
+    catch(e){think(false);const m=groqErr(e)||NOMIC;show(m,true);speak(m)}};
+  mr.start();setListen(true);if(!timerEnd)$('st').textContent='Ouvindo… toque de novo pra enviar';mrT=setTimeout(()=>{if(mr.state==='recording')mr.stop()},30000)}
+addEventListener('keydown',e=>{if(e.code==='Space'&&e.ctrlKey){e.preventDefault();$('mic').click()}});
+if(NATIVE)$('appnote').textContent='Para começar, cole a sua chave do Groq (grátis) e toque em Salvar.';
+if(NATIVE&&!gkey&&!akey)setTimeout(()=>{brainLabel();$('cfg').classList.add('open')},900);
+let greeted=false;addEventListener('pointerdown',()=>{if(greeted)return;greeted=true;if(!cmdCount&&!listening)setTimeout(()=>{if(!cmdCount&&!listening)speak('Olá, chefe. Eu sou o Soaresszr. Pode falar.')},300)},{once:true});
+setTimeout(()=>{const s='Toque no microfone e fale comigo.';show(s,true);log('Olá, chefe. Eu sou o Soaresszr.','ai')},700);
+}
+</script>
+</body>
+</html>

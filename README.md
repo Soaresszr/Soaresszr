@@ -1,0 +1,29 @@
+# Soaresszr
+
+Assistente pessoal no estilo Jarvis para Android, com núcleo neural animado e voz própria.
+
+**Baixar o app:** [Soaresszr.apk (última versão)](../../releases/latest/download/Soaresszr.apk)
+
+## O que ele faz
+- **Voz:** ouve você pelo microfone e responde falando com uma voz neural própria (Piper "faber", pt-BR), que roda no celular sem internet.
+- **Ativação por voz:** com ela ligada, é só dizer "Soares" e pedir.
+- **Inteligência:** responde qualquer pergunta com o Groq (chave grátis) ou o Claude (chave da Anthropic). Se um falhar, usa o outro.
+- **Pesquisa na internet:** notícias, cotação, clima e afins.
+- **Abre apps e sites:** "abre o YouTube", "toca Henrique e Juliano", "como chegar no shopping…".
+- **Memória:** guarda o que você conta sobre você e lembra nas próximas conversas.
+- **Lembretes e agenda:** notificações no horário e compromissos na agenda do Google.
+
+## Primeiro uso
+Na primeira abertura, a engrenagem abre sozinha: cole a sua chave do Groq ([console.groq.com/keys](https://console.groq.com/keys)) e, se quiser, a do Claude ([console.anthropic.com](https://console.anthropic.com)). As chaves ficam salvas só no seu celular, nunca neste repositório.
+
+## Como o projeto está organizado
+| Pasta / arquivo | O que é |
+|---|---|
+| `www/index.html` | A interface e o "cérebro" do Soaresszr (tudo em um arquivo). |
+| `android/` | O app Android (Capacitor). |
+| `android/app/src/main/java/.../PiperTtsPlugin.java` | A voz neural embutida. |
+| `assets/` | Ícone e tela de abertura. |
+| `.github/workflows/apk.yml` | Monta o APK sozinho a cada alteração. |
+
+## Como atualizar
+Edite os arquivos e envie para a branch `main`. O GitHub Actions monta um novo APK (uns 10–15 minutos) e publica em **Releases**.

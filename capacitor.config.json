@@ -1,0 +1,7 @@
+{
+  "appId": "com.soares.soaresszr",
+  "appName": "Soaresszr",
+  "webDir": "www",
+  "android": { "backgroundColor": "#030407" },
+  "plugins": { "CapacitorHttp": { "enabled": true } }
+}

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Soaresszr</string>
+    <string name="title_activity_main">Soaresszr</string>
+    <string name="package_name">com.soares.soaresszr</string>
+    <string name="custom_url_scheme">com.soares.soaresszr</string>
+</resources>
