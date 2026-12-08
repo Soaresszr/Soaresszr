@@ -22,6 +22,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+          cache: gradle
 
       - name: Conferir o Android SDK do GitHub
         run: echo "ANDROID_HOME=$ANDROID_HOME" && ls "$ANDROID_HOME/platforms"
@@ -36,7 +37,12 @@ jobs:
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon --stacktrace
+          # o Maven Central às vezes recusa por excesso de acessos (429): tenta de novo
+          for i in 1 2 3; do
+            ./gradlew assembleDebug --no-daemon --stacktrace && exit 0
+            echo "Tentativa $i falhou, esperando para tentar de novo..."; sleep $((i*60))
+          done
+          exit 1
 
       - name: Renomear
         run: cp android/app/build/outputs/apk/debug/app-debug.apk Soaresszr.apk
