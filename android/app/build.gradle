@@ -43,6 +43,9 @@ dependencies {
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
     implementation files('libs/sherpa-onnx.aar')
+    // Vosk: reconhecimento offline para ouvir "Soares" com o app fechado
+    implementation 'net.java.dev.jna:jna:5.18.1@aar'
+    implementation 'com.alphacephei:vosk-android:0.3.+@aar'
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
@@ -90,4 +93,24 @@ try {
     }
 } catch(Exception e) {
     logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+}
+
+// ---- Modelo de voz offline em português para a palavra "Soares" (Vosk) ----
+def voskAssets = file('src/main/assets/vosk-pt')
+if (!new File(voskAssets, 'uuid').exists()) {
+    def zip = new File(layout.buildDirectory.get().asFile, 'vosk/pt.zip')
+    baixar('https://alphacephei.com/vosk/models/vosk-model-small-pt-0.3.zip', zip)
+    def out = new File(layout.buildDirectory.get().asFile, 'vosk')
+    def p = ['unzip', '-oq', zip.absolutePath, '-d', out.absolutePath].execute()
+    p.waitForProcessOutput(System.out, System.err)
+    def src = new File(out, 'vosk-model-small-pt-0.3')
+    src.eachFileRecurse { f ->
+        if (f.isFile()) {
+            def rel = src.toPath().relativize(f.toPath()).toString()
+            def d = new File(voskAssets, rel)
+            d.parentFile.mkdirs()
+            d.bytes = f.bytes
+        }
+    }
+    new File(voskAssets, 'uuid').text = 'vosk-model-small-pt-0.3\n'
 }

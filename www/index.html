@@ -101,7 +101,8 @@ body.wake .mark i{background:#7dffb0;box-shadow:0 0 14px #7dffb0}
 <div class="in">
 <div id="brain">Cérebro atual: …</div>
 <button type="button" id="wk" class="tog" aria-pressed="false">Ativação por voz: desligada</button>
-<p id="wkn">Com ela ligada, o app fica ouvindo e responde quando você diz “Soares”, sem tocar na tela. Funciona com o app aberto.</p>
+<button type="button" id="bgw" class="tog" aria-pressed="false" hidden>Ouvir com o app fechado: desligado</button>
+<p id="wkn">Com ela ligada, o app fica ouvindo e responde quando você diz “Soares”, sem tocar na tela. Funciona com o app aberto. No app do Android, “Ouvir com o app fechado” deixa ele sempre atento, mesmo com a tela desligada.</p>
 <label for="pv">Cérebro preferido</label>
 <select id="pv"><option value="anthropic">Claude (sua chave)</option><option value="groq">Groq (sua chave)</option><option value="app">Claude do app (só no app da Claude)</option></select>
 <label for="ak">Chave da API do Claude (Anthropic)</label>
@@ -395,7 +396,7 @@ function afterWake(t){const n=norm(t),m=n.match(WAKE);return m?n.slice(m.index+m
 function wakeEnd(){if(!wakeRun)return;wakeRun=false;wakeUI();const t=wakeTxt.trim();wakeTxt='';
   if(awaitCmd&&Date.now()<awaitCmd&&t){awaitCmd=0;voiceOn=true;return send(t)}
   if(wakeHit){wakeHit=false;const c=afterWake(t);if(c.length>2){voiceOn=true;send(c)}else{awaitCmd=Date.now()+9000;speak('Pois não, chefe?')}}}
-async function wakeStart(){if(!wakeOn||wakeRun||listening||busy||document.hidden)return;wakeRun=true;wakeTxt='';wakeHit=false;wakeUI();
+async function wakeStart(){if(bgOn||!wakeOn||wakeRun||listening||busy||document.hidden)return;wakeRun=true;wakeTxt='';wakeHit=false;wakeUI();
   const hit=t=>{wakeTxt=t;if(!wakeHit&&WAKE.test(norm(t))){wakeHit=true;if(!timerEnd)$('st').textContent='Ouvindo você…';for(let i=0;i<5;i++)fireFrom((Math.random()*N)|0,3)}};
   if(NATIVE){const S=NP.SpeechRecognition;
     if(!wakeL){wakeL=true;S.addListener('partialResults',d=>{if(wakeRun)hit((d.matches&&d.matches[0])||'')});S.addListener('listeningState',d=>{if(d.status==='stopped')setTimeout(wakeEnd,250)})}
@@ -412,6 +413,21 @@ setInterval(wakeStart,1200);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)wakeStop()});
 $('wk').addEventListener('click',()=>{if(!wakeAvail()){show('A ativação por voz funciona no app do Android e no Chrome do computador.',true);return}wakeOn=!wakeOn;sv('sz-wake',wakeOn);if(!wakeOn)wakeStop();wakeUI();if(wakeOn){$('cfg').classList.remove('open');speak('Ativação ligada. É só dizer Soares.')}});
 wakeUI();
+/* ---------- ouvir com o app fechado (serviço Android) ---------- */
+let bgOn=!!ld('sz-bgwake',false),bgPaused=false,lastWake=0;const WW=NATIVE?NP.WakeWord:null;
+function bgUI(){const b=$('bgw');if(!WW){b.hidden=true;return}b.hidden=false;b.setAttribute('aria-pressed',bgOn);b.textContent='Ouvir com o app fechado: '+(bgOn?'ligado':'desligado')}
+function onBgWake(){if(Date.now()-lastWake<3000)return;lastWake=Date.now();bgPaused=true;$('cfg').classList.remove('open');stopSpeak();voiceOn=true;$('voice').setAttribute('aria-pressed',true);
+  for(let i=0;i<8;i++)fireFrom((Math.random()*N)|0,4);setTimeout(()=>{if(!listening)nativeMic()},450)}
+async function bgStart(first){try{const st=await WW.start();bgOn=true;sv('sz-bgwake',true);bgUI();wakeStop();
+    if(first&&st&&!st.overlay){const m='Pra eu abrir sozinho por cima de outros apps, ative “Sobrepor a outros apps” pro Soaresszr na tela que vai abrir.';show(m,true);speak(m);setTimeout(()=>WW.openOverlaySettings().catch(()=>{}),2500)}
+    else if(first){show('Pronto. Pode fechar o app e dizer “Soares” quando precisar.',true);speak('Pronto, chefe. Pode fechar o app e me chamar quando precisar.')}}
+  catch(e){bgOn=false;sv('sz-bgwake',false);bgUI();show('Não consegui ligar a escuta: '+String(e&&e.message||e),true)}}
+if(WW){try{WW.addListener('wake',onBgWake);WW.addListener('stopped',()=>{bgOn=false;sv('sz-bgwake',false);bgUI()})}catch(e){}
+  if(bgOn)bgStart(false);
+  setTimeout(()=>WW.status().then(s=>{if(s&&s.pendingWake)onBgWake()}).catch(()=>{}),600);
+  setInterval(()=>{if(bgOn&&bgPaused&&!listening&&!busy&&Date.now()-lastWake>2500){bgPaused=false;WW.resume().catch(()=>{})}},1000)}
+$('bgw').addEventListener('click',()=>{if(!WW)return;if(bgOn){WW.stop().catch(()=>{});bgOn=false;sv('sz-bgwake',false);bgUI();show('Escuta com o app fechado desligada.',true)}else bgStart(true)});
+bgUI();
 let mr=null,mrT=0;
 async function whisper(){
   if(mr&&mr.state==='recording'){mr.stop();return}

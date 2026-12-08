@@ -7,6 +7,7 @@ Assistente pessoal no estilo Jarvis para Android, com núcleo neural animado e v
 ## O que ele faz
 - **Voz:** ouve você pelo microfone e responde falando com uma voz neural própria (Piper "faber", pt-BR), que roda no celular sem internet.
 - **Ativação por voz:** com ela ligada, é só dizer "Soares" e pedir.
+- **Ouvir com o app fechado:** um serviço fica atento à palavra "Soares" (reconhecimento offline com Vosk, sem bipes) e traz o app para a frente, até com a tela bloqueada.
 - **Inteligência:** responde qualquer pergunta com o Groq (chave grátis) ou o Claude (chave da Anthropic). Se um falhar, usa o outro.
 - **Pesquisa na internet:** notícias, cotação, clima e afins.
 - **Abre apps e sites:** "abre o YouTube", "toca Henrique e Juliano", "como chegar no shopping…".
@@ -22,6 +23,7 @@ Na primeira abertura, a engrenagem abre sozinha: cole a sua chave do Groq ([cons
 | `www/index.html` | A interface e o "cérebro" do Soaresszr (tudo em um arquivo). |
 | `android/` | O app Android (Capacitor). |
 | `android/app/src/main/java/.../PiperTtsPlugin.java` | A voz neural embutida. |
+| `android/app/src/main/java/.../WakeService.java` | Escuta da palavra "Soares" com o app fechado. |
 | `assets/` | Ícone e tela de abertura. |
 | `.github/workflows/apk.yml` | Monta o APK sozinho a cada alteração. |
 
