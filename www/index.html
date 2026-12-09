@@ -185,6 +185,7 @@ body.wake .mark i{background:var(--cy);box-shadow:0 0 16px var(--cy);animation:p
 <section class="pane" data-pane="mem">
   <div class="card"><h5>O que ele sabe sobre você</h5><ul id="memL" class="meml"></ul><div class="btns"><button id="memX" type="button">Apagar memória</button></div></div>
   <div class="card"><h5>Lembretes e compromissos</h5><ul id="agL" class="meml"></ul></div>
+  <div class="card" id="intrCard" hidden><h5>Acessos não reconhecidos</h5><ul id="intrL" class="meml"></ul><div class="btns"><button id="intrX" type="button">Limpar registro</button></div></div>
   <div class="card"><h5>Conversa</h5><div class="btns"><button id="histX" type="button">Limpar conversa</button></div></div>
 </section>
 <section class="pane" data-pane="sobre">
@@ -622,20 +623,27 @@ async function faceEnroll(){if(faceRun)return;faceRun=true;$('cfg').classList.re
     scanUI(true,'Rosto cadastrado',true);speak('Pronto, chefe '+faceName+'. Agora eu te reconheço.');await sleep(2200);scanUI(false)}
   catch(e){camClose();scanUI(true,'Câmera indisponível');show('Não consegui usar a câmera: '+String(e&&e.message||e),true);await sleep(2500);scanUI(false)}
   finally{faceRun=false}}
+let intr=ld('sz-intr',[]);
+function drawIntr(){const c=$('intrCard');if(!faceAvail()||!faceDesc){c.hidden=true;return}c.hidden=false;
+  $('intrL').replaceChildren(...(intr.length?intr.slice().reverse().map(t=>Object.assign(document.createElement('li'),{textContent:new Date(t).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})})):[Object.assign(document.createElement('li'),{className:'e',textContent:'Nenhuma tentativa.'})]))}
 async function faceVerify(){if(faceRun||!faceOn||!faceDesc||!faceAvail()||listening||busy||bgPaused)return;faceRun=true;lastFace=Date.now();
-  try{await loadFace();await camOpen();scanUI(true,'Verificando…');const got=await grabFaces(3,6000);camClose();
+  const first=!ld('sz-faceok',false);
+  try{await loadFace();await camOpen();if(first)scanUI(true,'Verificando…');const got=await grabFaces(first?3:2,first?6000:4000);camClose();
     if(!got.length){scanUI(false);return}
     const d=Math.min(...got.map(g=>dist(g,faceDesc)));
-    if(d<.5){sv('sz-faceok',true);scanUI(true,'Olá, chefe '+faceName,true);for(let i=0;i<10;i++)fireFrom((Math.random()*N)|0,4);const m='Olá, chefe '+faceName+'. Estou à disposição.';log(m,'ai');speak(m);await sleep(2600)}
-    else{scanUI(true,'Rosto não reconhecido');await sleep(2200)}
+    if(d<.5){if(first){sv('sz-faceok',true);scanUI(true,'Olá, chefe '+faceName,true);for(let i=0;i<10;i++)fireFrom((Math.random()*N)|0,4);const m='Olá, chefe '+faceName+'. Estou à disposição.';log(m,'ai');speak(m);await sleep(2600)}}
+    else if(d>.6||got.length>1){// outra pessoa
+      intr.push(Date.now());intr=intr.slice(-30);sv('sz-intr',intr);drawIntr();
+      scanUI(true,'Você não está cadastrado aqui');const was=voiceOn;voiceOn=true;speak('Você não está cadastrado aqui.');voiceOn=was;log('Acesso não reconhecido.','ai');await sleep(3000)}
     scanUI(false)}
   catch(e){camClose();scanUI(false)}finally{faceRun=false}}
+$('intrX').addEventListener('click',()=>{intr=[];sv('sz-intr',intr);drawIntr()});
 $('fe').addEventListener('click',faceEnroll);
-$('fx').addEventListener('click',()=>{faceDesc=null;try{localStorage.removeItem('sz-face')}catch(e){}faceCardUI()});
+$('fx').addEventListener('click',()=>{faceDesc=null;try{localStorage.removeItem('sz-face')}catch(e){}faceCardUI();drawIntr()});
 $('fc').addEventListener('click',()=>{if(!faceDesc)return faceEnroll();faceOn=!faceOn;sv('sz-faceon',faceOn);faceCardUI()});
 faceCardUI();
-if(faceAvail()&&faceOn&&faceDesc&&!ld('sz-faceok',false))setTimeout(faceVerify,1500);
-// a câmera só abre uma vez depois do cadastro; não reabre ao voltar pro app
+if(faceAvail()&&faceOn&&faceDesc)setTimeout(faceVerify,1500);drawIntr();
+let hiddenAt=0;document.addEventListener('visibilitychange',()=>{if(document.hidden)hiddenAt=Date.now();else if(hiddenAt&&Date.now()-hiddenAt>2*60e3)setTimeout(faceVerify,800)});
 /* ---------- atualização automática (app do Android) ---------- */
 let myBuild=0,updUrl='',updN=0;
 async function checkUpdate(manual){
