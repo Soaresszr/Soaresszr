@@ -312,7 +312,7 @@ function stopSpeak(){if(NATIVE){try{NP.PiperTts&&NP.PiperTts.stop().catch(()=>{}
 function think(on,label){busy=on?1:0;document.body.classList.toggle('busy',on);if(!timerEnd)$('st').textContent=on?(label||'Pensando…'):'Online';if(on)for(let i=0;i<6;i++)fireFrom((Math.random()*N)|0,4)}
 const canTalk=()=>voiceOn&&(NATIVE||tts||'speechSynthesis' in window);
 function show(s,force){if(!force&&canTalk()){$('say').classList.remove('on');return}$('say').textContent=s;$('say').classList.add('on')}
-function say(s){think(true,'Processando…');$('say').classList.remove('on');setTimeout(()=>{show(s);log(s,'ai');speak(s);think(false)},450+Math.min(700,s.length*6))}
+function say(s){think(true,'Processando…');$('say').classList.remove('on');setTimeout(()=>{show(s);log(s,'ai');speak(s);think(false)},120)}
 const jokes=['Por que o computador foi ao médico? Porque estava com vírus.','Eu ia contar uma piada sobre UDP, mas não sei se você ia receber.','Existem 10 tipos de pessoas: as que entendem binário e as que não entendem.'];
 const norm=s=>s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').trim();
 function calc(s){let e=s.replace(/,/g,'.').replace(/x/g,'*').replace(/(\d+(?:\.\d+)?)\s*%\s*de\s*(\d+(?:\.\d+)?)/g,'($1/100*$2)').replace(/\bmais\b/g,'+').replace(/\bmenos\b/g,'-').replace(/\bvezes\b/g,'*').replace(/\bdividido por\b/g,'/').replace(/\^/g,'**');
@@ -347,11 +347,11 @@ function order(){const all=pref==='groq'?['groq','anthropic','app']:pref==='app'
 const NAMES={anthropic:'Claude (sua chave)',groq:'Groq',app:'Claude do app'};
 function brainLabel(){const o=order();$('brain').textContent='Cérebro atual: '+(o.length?NAMES[o[0]]+(o.length>1?' · reserva: '+o.slice(1).map(b=>NAMES[b]).join(', '):''):'comandos básicos (sem IA)')}
 $('gk').value=gkey;$('gm').value=gmodel;$('ak').value=akey;$('am').value=amodel;$('pv').value=pref;
-function cfgTab(n){document.querySelectorAll('#cfg .tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===n));document.querySelectorAll('#cfg .pane').forEach(p=>p.classList.toggle('on',p.dataset.pane===n))}
+function cfgTab(n){if(n==='ia')fillModelSelects();document.querySelectorAll('#cfg .tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===n));document.querySelectorAll('#cfg .pane').forEach(p=>p.classList.toggle('on',p.dataset.pane===n))}
 document.querySelector('#cfg .tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)cfgTab(b.dataset.tab)});
 $('vz2').addEventListener('click',()=>$('voice').click());
 $('gb').addEventListener('click',()=>{brainLabel();$('vz2').setAttribute('aria-pressed',voiceOn);$('cfg').classList.add('open')});$('cx').addEventListener('click',()=>$('cfg').classList.remove('open'));
-$('gs').addEventListener('click',()=>{gkey=$('gk').value.trim();gmodel=$('gm').value;akey=$('ak').value.trim();amodel=$('am').value;pref=$('pv').value;groqOk=anthOk=true;
+$('gs').addEventListener('click',()=>{gList=aList=null;BADM.clear();setTimeout(fillModelSelects,50);gkey=$('gk').value.trim();gmodel=$('gm').value;akey=$('ak').value.trim();amodel=$('am').value;pref=$('pv').value;groqOk=anthOk=true;
   try{localStorage.setItem('sz-groq',JSON.stringify({k:gkey,m:gmodel}));localStorage.setItem('sz-anth',JSON.stringify({k:akey,m:amodel,p:pref}))}catch(e){}
   brainLabel();$('cfg').classList.remove('open');const o=order();const m=o.length?'Pronto, chefe. Cérebro: '+NAMES[o[0]]+'.':'Nenhuma chave salva.';show(m,true);speak(m)});
 $('memL').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;mem.splice(+b.dataset.i,1);sv('sz-mem',mem);drawCfg()});
@@ -360,25 +360,48 @@ $('memX').addEventListener('click',()=>{mem=[];sv('sz-mem',mem);drawCfg()});
 $('histX').addEventListener('click',()=>{hist.length=0;saveH();$('log').textContent=''});
 drawCfg();
 $('gd').addEventListener('click',()=>{gkey=akey='';$('gk').value=$('ak').value='';try{localStorage.removeItem('sz-groq');localStorage.removeItem('sz-anth')}catch(e){}brainLabel()});
-async function anthChat(msgs,signal){
+/* ---------- modelos disponíveis de verdade (perguntados à própria API) ---------- */
+const BADM=new Set();let gList=null,aList=null;
+const withTimeout=(p,ms)=>Promise.race([p,new Promise((_,rj)=>setTimeout(()=>rj(new Error('tempo')),ms))]);
+async function groqModels(force){if(!gkey)return[];if(gList&&!force)return gList;
+  try{const r=await withTimeout(fetch('https://api.groq.com/openai/v1/models',{headers:{Authorization:'Bearer '+gkey}}),6000);const j=await r.json();
+    gList=(j.data||[]).filter(m=>m.active!==false&&!/whisper|tts|guard|playai|orpheus|distil|safeguard|embed/i.test(m.id)).map(m=>m.id).sort()}catch(e){gList=gList||[]}
+  return gList}
+async function anthModels(force){if(!akey)return[];if(aList&&!force)return aList;
+  try{const r=await withTimeout(fetch('https://api.anthropic.com/v1/models?limit=50',{headers:{'x-api-key':akey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'}}),6000);const j=await r.json();
+    aList=(j.data||[]).map(m=>({id:m.id,name:m.display_name||m.id}))}catch(e){aList=aList||[]}
+  return aList}
+const GPREF=['openai/gpt-oss-120b','llama-3.3-70b-versatile','openai/gpt-oss-20b','moonshotai/kimi-k2-instruct','qwen/qwen3-32b','llama-3.1-8b-instant'];
+async function bestGroq(want){const L=await groqModels();if(!L.length)return want;if(want&&L.includes(want)&&!BADM.has(want))return want;return GPREF.find(m=>L.includes(m)&&!BADM.has(m))||L.find(m=>!BADM.has(m))||want}
+async function bestAnth(want){const L=(await anthModels()).map(m=>m.id);if(!L.length)return want;if(want&&L.includes(want)&&!BADM.has(want))return want;
+  return L.find(m=>/haiku/.test(m)&&!BADM.has(m))||L.find(m=>/sonnet/.test(m)&&!BADM.has(m))||L.find(m=>!BADM.has(m))||want}
+async function fillModelSelects(){
+  const gl=await groqModels(true);if(gl.length){const sel=$('gm'),cur=gmodel;sel.textContent='';gl.forEach(id=>{const o=document.createElement('option');o.value=id;o.textContent=id+(id===GPREF[0]?' (recomendado)':'');sel.appendChild(o)});sel.value=gl.includes(cur)?cur:(await bestGroq(cur))}
+  const al=await anthModels(true);if(al.length){const sel=$('am'),cur=amodel;sel.textContent='';al.forEach(m=>{const o=document.createElement('option');o.value=m.id;o.textContent=m.name;sel.appendChild(o)});sel.value=al.some(m=>m.id===cur)?cur:(await bestAnth(cur))}}
+async function anthChat(msgs,signal,tries=0){
+  const model=await bestAnth(amodel),useTools=tries<2;
   const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal,headers:{'content-type':'application/json','x-api-key':akey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
-    body:JSON.stringify(Object.assign({model:amodel,max_tokens:900,system:sysFull(),messages:msgs},{tools:[{type:'web_search_20250305',name:'web_search',max_uses:webOn?3:2}]}))});
-  if(!r.ok){const e=new Error('http');e.status=r.status;e.who='Claude';throw e}
+    body:JSON.stringify(Object.assign({model,max_tokens:700,system:sysFull(),messages:msgs},useTools&&webOn?{tools:[{type:'web_search_20250305',name:'web_search',max_uses:3}]}:{}))});
+  if(!r.ok){if(r.status===404&&tries<3){BADM.add(model);await anthModels(true);return anthChat(msgs,signal,tries+1)}
+    if(r.status===400&&useTools&&webOn&&tries<3)return anthChat(msgs,signal,2);
+    const e=new Error('http');e.status=r.status;e.who='Claude';throw e}
   const j=await r.json();return(j.content||[]).filter(c=>c.type==='text').map(c=>c.text).join('').trim()}
-const sysFull=()=>sys()+(rems.length?' Anotações sem hora: '+rems.join('; ')+'.':'');
-async function groqChat(msgs,signal,model){
-  const search=webOn&&!model;const m=model||(search?'openai/gpt-oss-120b':gmodel);
-  const body=(search||/gpt-oss/.test(m)&&!model)?{model:m,messages:msgs,temperature:.7,max_completion_tokens:2048,tools:[{type:'browser_search'}],tool_choice:search?'required':'auto',reasoning_effort:'low'}
-                   :{model:m,messages:msgs,temperature:.7,max_completion_tokens:/gpt-oss/.test(m)?2048:800};
+async function groqChat(msgs,signal,tries=0){
+  const L=await groqModels();let m=await bestGroq(gmodel),tools=null;
+  // pesquisa em tempo real: usa um modelo com busca na web, se existir na conta
+  if(webOn&&tries===0){const sm=['openai/gpt-oss-120b','openai/gpt-oss-20b'].find(x=>L.includes(x)&&!BADM.has(x));if(sm){m=sm;tools={tools:[{type:'browser_search'}],tool_choice:'auto',reasoning_effort:'low'}}
+    else{const cm=['groq/compound','groq/compound-mini'].find(x=>L.includes(x)&&!BADM.has(x));if(cm)m=cm}}
+  const body=Object.assign({model:m,messages:msgs,temperature:.6,max_completion_tokens:/gpt-oss|compound/.test(m)?1500:600},tools||{});
   const r=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',signal,headers:{'Content-Type':'application/json',Authorization:'Bearer '+gkey},body:JSON.stringify(body)});
   if(!r.ok){
-    if((r.status===404||r.status===400)&&m!=='llama-3.3-70b-versatile')return groqChat(msgs,signal,'llama-3.3-70b-versatile');
+    if((r.status===404||r.status===400||r.status===403)&&tries<3){if(r.status===404||r.status===403)BADM.add(m);if(r.status===404)await groqModels(true);return groqChat(msgs,signal,tries+1)}
     const e=new Error('http');e.status=r.status;e.who='Groq';throw e}
   const j=await r.json();return(j.choices&&j.choices[0]&&j.choices[0].message.content||'').trim()}
+const sysFull=()=>sys()+(rems.length?' Anotações sem hora: '+rems.join('; ')+'.':'');
 function apiErr(e,b){const st=e&&e.status,who=b==='groq'?'Groq':'Claude';
   if(!st){if(b==='groq')groqOk=false;else anthOk=false;return null}
   if(st===401||st===403)return'A chave do '+who+' não funcionou. Confira nas configurações.';
-  if(st===404)return'O '+who+' não encontrou o modelo escolhido. Troque o modelo na engrenagem.';
+  if(st===404)return'O '+who+' está fora do ar agora. Tenta de novo em instantes, chefe.';
   if(st===429)return'O '+who+' pediu uma pausa: muitas perguntas seguidas. Tenta de novo em um minutinho.';
   if(st===400&&b==='anthropic')return'O Claude recusou o pedido. Confira se a conta tem crédito e se o modelo está certo.';
   return'O '+who+' deu um erro agora ('+st+').'}
@@ -395,6 +418,7 @@ function tryOpen(url){if(NATIVE){NP.AppLauncher.openUrl({url}).catch(()=>{});ret
 function openIntent(raw){const q=norm(raw).replace(/[?.!]+$/,'');let m;
   if(m=q.match(/^(?:toca|toque|tocar|bota|coloca|poe)\s+(.+?)(?:\s+no\s+(youtube|spotify))?$/)){const svc=m[2]||'youtube',t=m[1];const url=svc==='spotify'?'https://open.spotify.com/search/'+encodeURIComponent(t):'https://www.youtube.com/results?search_query='+encodeURIComponent(t);return{url,label:(svc==='spotify'?'Spotify':'YouTube')+': '+t,say:'Bora, chefe. '+t+' no '+(svc==='spotify'?'Spotify':'YouTube')+'.'}}
   if(m=q.match(/^(?:pesquis[ae]|procur[ae]|busc[ae])\s+(?:por\s+)?(.+?)\s+no\s+(youtube|google|mercado livre|amazon|shopee|spotify|maps|google maps|tiktok|instagram|wikipedia|netflix)$/)){const t=m[1],a=m[2];
+    if(a==='google')return null;
     const U={youtube:'https://www.youtube.com/results?search_query=',google:'https://www.google.com/search?q=','mercado livre':'https://lista.mercadolivre.com.br/',amazon:'https://www.amazon.com.br/s?k=',shopee:'https://shopee.com.br/search?keyword=',spotify:'https://open.spotify.com/search/',maps:'https://www.google.com/maps/search/','google maps':'https://www.google.com/maps/search/',tiktok:'https://www.tiktok.com/search?q=',instagram:'https://www.instagram.com/explore/search/keyword/?q=',wikipedia:'https://pt.wikipedia.org/w/index.php?search=',netflix:'https://www.netflix.com/search?q='};
     return{url:U[a]+encodeURIComponent(t),label:cap(a)+': '+t,say:'Procurando '+t+' no '+cap(a)+'.'}}
   if(m=q.match(/^(?:como chego|como chegar|rota|caminho)\s+(?:a|ao|na|no|em|para|pra|ate)?\s*(.+)$/)){return{url:'https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(m[1]),label:'Rota até '+m[1],say:'Abrindo a rota até '+m[1]+'.'}}
@@ -420,6 +444,17 @@ function detectExpert(raw){const q=norm(raw);
 /* ---------- notícias de verdade (Google Notícias, portais) ---------- */
 const NEWS_TOPIC={tecnologia:'TECHNOLOGY',tech:'TECHNOLOGY',esporte:'SPORTS',esportes:'SPORTS',futebol:'SPORTS',economia:'BUSINESS',negocios:'BUSINESS',mercado:'BUSINESS',brasil:'NATION',politica:'NATION',mundo:'WORLD',internacional:'WORLD',entretenimento:'ENTERTAINMENT',famosos:'ENTERTAINMENT',ciencia:'SCIENCE',saude:'HEALTH'};
 const GN='hl=pt-BR&gl=BR&ceid=BR:pt-419';
+async function fetchWiki(q){const r=await fetch('https://pt.wikipedia.org/w/api.php?action=query&list=search&srlimit=1&format=json&origin=*&srsearch='+encodeURIComponent(q));const j=await r.json();const t=j.query&&j.query.search&&j.query.search[0];if(!t)return'';
+  const s=await (await fetch('https://pt.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent(t.title.replace(/ /g,'_')))).json();return s.extract?('Wikipédia, '+t.title+': '+s.extract.slice(0,700)):''}
+async function fetchDDG(q){const j=await (await fetch('https://api.duckduckgo.com/?format=json&no_html=1&skip_disambig=1&q='+encodeURIComponent(q))).json();return[j.Answer,j.AbstractText].filter(Boolean).join(' ').slice(0,600)}
+async function realtimeCtx(q,isNews){
+  const [n,w,d]=await Promise.allSettled([withTimeout(fetchNews(isNews?newsTopic(q):q),3500),isNews?Promise.resolve(''):withTimeout(fetchWiki(q),3000),isNews?Promise.resolve(''):withTimeout(fetchDDG(q),3000)]);
+  const items=n.status==='fulfilled'?n.value:[];let c='';
+  if(items.length)c+='NOTÍCIAS REAIS E ATUAIS (Google Notícias, buscadas agora): '+items.map((x,i)=>(i+1)+'. '+x.title+' ('+x.src+(x.when?', '+x.when:'')+')').join(' | ')+'. ';
+  if(w.status==='fulfilled'&&w.value)c+=w.value+' ';
+  if(d.status==='fulfilled'&&d.value)c+='Resposta rápida da web: '+d.value+' ';
+  if(c)c+='Use essas informações reais de agora para responder, citando a fonte de forma curta. '+(isNews?'Faça um resumo falado das 4 ou 5 notícias mais importantes, uma frase cada. ':'');
+  return c}
 async function fetchNews(q){
   const t=norm(q||'').replace(/[?.!]/g,'').trim(),topic=Object.keys(NEWS_TOPIC).find(k=>t===k||t==='de '+k||t==='sobre '+k);
   const url=!t?'https://news.google.com/rss?'+GN:topic?'https://news.google.com/rss/headlines/section/topic/'+NEWS_TOPIC[topic]+'?'+GN:'https://news.google.com/rss/search?q='+encodeURIComponent(q+' when:3d')+'&'+GN;
@@ -431,8 +466,8 @@ const newsRe=/(noticia|noticias|manchete|manchetes|o que (esta|ta) acontecendo|n
 function newsTopic(raw){const q=norm(raw).replace(/[?.!]/g,'');const m=q.match(/(?:noticias?|manchetes?|novidades|ultimas|o que (?:esta|ta) acontecendo|o que rolou)\s+(?:sobre|de|do|da|dos|das|com|no|na|em)\s+(.+)$/);return m?m[1].trim():''}
 let newsCtx='',expertMode=null;const exOn=Object.assign({direito:true,policial:true,ti:true,matematica:true,contabilidade:true},ld('sz-expert',{}));
 const searchRe=/^(?:pesquis[ae]r?|pesquisa|procur[ae]r?|busc[ae]r?|googl[ae]r?|ve(?:r)?\s+(?:na internet|no google)|me (?:diga|fala) as noticias|noticias)\s*(?:sobre|por|de|a respeito de|na internet|no google)?\s*/;
-function isSearch(raw){const q=norm(raw);return searchRe.test(q)||/(noticias?|hoje|agora|atual|atualmente|ultim[ao]s?|recente|ontem|esta semana|essa semana|este ano|esse ano|20[2-3]\d|cotacao|placar|resultado d[oe]|quem ganhou|quem venceu|quem e o (atual|novo)|quem e a (atual|nova)|previsao do tempo|clima em|tempo em|preco d[oae]|quanto custa|quanto (esta|ta) o|lancamento|lancou|vai lancar|estreia|horario d[oe]|quando (e|sera|vai ser|comeca)|onde fica|telefone d[oe]|endereco d[oe]|pesquis|procur|busca|na internet|no google)/.test(q)}
-function searchTerm(raw){return norm(raw).replace(searchRe,'').replace(/^(o|a|os|as)\s+/,'').replace(/[?.!]+$/,'').trim()||raw}
+function isSearch(raw){const q=norm(raw);return searchRe.test(q)||/(noticias?|hoje|agora|atual|atualmente|ultim[ao]s?|recente|ontem|esta semana|essa semana|este ano|esse ano|20[2-3]\d|cotacao|placar|resultado d[oe]|quem ganhou|quem venceu|quem e o (atual|novo)|quem e a (atual|nova)|previsao do tempo|clima em|tempo em|preco d[oae]|quanto custa|quanto (esta|ta) o|lancamento|lancou|vai lancar|estreia|horario d[oe]|quando (e|sera|vai ser|comeca)|onde fica|telefone d[oe]|endereco d[oe]|pesquis|procur|busca|na internet|no google|quem e |quem foi|quem sao|o que aconteceu|como esta|como ficou|qual (e|foi) o (preco|valor|resultado|placar)|em tempo real)/.test(q)}
+function searchTerm(raw){return norm(raw).replace(/\s+(no google|na internet)\s*$/,'').replace(searchRe,'').replace(/^(o|a|os|as)\s+/,'').replace(/[?.!]+$/,'').trim()||raw}
 /* intents that always run on the device */
 function devIntent(raw){const q=norm(raw);
   if(/quem (te )?(criou|fez|desenvolveu|programou)|seu criador|quem e (o )?seu (criador|desenvolvedor|dono)/.test(q))return'Fui criado por Renato Soares, o desenvolvedor do GOAT. Ele me fez pra ser o seu assistente pessoal.';
@@ -449,14 +484,12 @@ async function ask(v){
   const d=devIntent(v);if(d)return say(d);
   webOn=isSearch(v);const term=webOn?searchTerm(v):'';
   expertMode=detectExpert(v);if(expertMode&&!exOn[expertMode])expertMode=null;newsCtx='';const isNews=newsRe.test(norm(v));
-  if(isNews||webOn){try{if(!timerEnd)$('st').textContent='Buscando notícias…';const topic=isNews?newsTopic(v):term;const items=await fetchNews(isNews&&!topic?'':topic||term);
-    if(items.length){newsCtx='NOTÍCIAS REAIS E ATUAIS (Google Notícias, buscadas agora): '+items.map((n,i)=>(i+1)+'. '+n.title+' ('+n.src+(n.when?', '+n.when:'')+')').join(' | ')+'. Use essas manchetes para responder com informação atualizada, citando o veículo. '+(isNews?'Faça um resumo falado das 4 ou 5 mais importantes, uma frase cada. ':'');
-      if(isNews)webOn=true}}catch(e){}}
+  if(isNews||webOn){try{if(!timerEnd)$('st').textContent='Buscando em tempo real…';newsCtx=await realtimeCtx(isNews?v:(term||v),isNews);if(isNews)webOn=true}catch(e){}}
   const newsLink=isNews?'https://news.google.com/'+(newsTopic(v)?'search?q='+encodeURIComponent(newsTopic(v))+'&':'?')+GN:null;
   if(ctrl)ctrl.abort();ctrl=new AbortController();const my=ctrl;
   hist.push({role:'user',content:v});while(hist.length>16)hist.shift();saveH();
   think(true);$('say').classList.remove('on');
-  const done=raw=>{const out=applyTags(raw)||'Feito, chefe.';if(convOn&&convActive&&canAutoListen())convPending=true;hist.push({role:'assistant',content:out});saveH();show(out);log(out,'ai');think(false);speak(out);newsCtx='';if(newsLink)action([{url:newsLink,label:'Ver no Google Notícias'}]);else if(webOn)action([{url:gSearch(term),label:'Ver no Google'}])};
+  const done=raw=>{const out=applyTags(raw)||'Feito, chefe.';if(convOn&&convActive&&canAutoListen())convPending=true;hist.push({role:'assistant',content:out});saveH();show(out);log(out,'ai');think(false);speak(out);newsCtx='';if(newsLink)action([{url:newsLink,label:'Ver no Google Notícias'}])};
   let lastMsg='';
   for(const b of order()){
     if(my!==ctrl)return;webLive=webOn&&b!=='app';
@@ -585,7 +618,7 @@ async function faceEnroll(){if(faceRun)return;faceRun=true;$('cfg').classList.re
   try{scanUI(true,'Preparando…');await loadFace();await camOpen();scanUI(true,'Olhe para a câmera…');speak('Olhe para a câmera, chefe.');
     const got=await grabFaces(8,12000);camClose();
     if(got.length<4){scanUI(true,'Não consegui ver seu rosto direito');speak('Não consegui ver seu rosto direito. Tente num lugar mais claro.');await sleep(2500);scanUI(false);return}
-    faceDesc=avgDesc(got);sv('sz-face',faceDesc);faceOn=true;sv('sz-faceon',true);faceCardUI();
+    faceDesc=avgDesc(got);sv('sz-face',faceDesc);faceOn=true;sv('sz-faceon',true);sv('sz-faceok',false);faceCardUI();
     scanUI(true,'Rosto cadastrado',true);speak('Pronto, chefe '+faceName+'. Agora eu te reconheço.');await sleep(2200);scanUI(false)}
   catch(e){camClose();scanUI(true,'Câmera indisponível');show('Não consegui usar a câmera: '+String(e&&e.message||e),true);await sleep(2500);scanUI(false)}
   finally{faceRun=false}}
@@ -593,7 +626,7 @@ async function faceVerify(){if(faceRun||!faceOn||!faceDesc||!faceAvail()||listen
   try{await loadFace();await camOpen();scanUI(true,'Verificando…');const got=await grabFaces(3,6000);camClose();
     if(!got.length){scanUI(false);return}
     const d=Math.min(...got.map(g=>dist(g,faceDesc)));
-    if(d<.5){scanUI(true,'Olá, chefe '+faceName,true);for(let i=0;i<10;i++)fireFrom((Math.random()*N)|0,4);const m='Olá, chefe '+faceName+'. Estou à disposição.';log(m,'ai');speak(m);await sleep(2600)}
+    if(d<.5){sv('sz-faceok',true);scanUI(true,'Olá, chefe '+faceName,true);for(let i=0;i<10;i++)fireFrom((Math.random()*N)|0,4);const m='Olá, chefe '+faceName+'. Estou à disposição.';log(m,'ai');speak(m);await sleep(2600)}
     else{scanUI(true,'Rosto não reconhecido');await sleep(2200)}
     scanUI(false)}
   catch(e){camClose();scanUI(false)}finally{faceRun=false}}
@@ -601,8 +634,8 @@ $('fe').addEventListener('click',faceEnroll);
 $('fx').addEventListener('click',()=>{faceDesc=null;try{localStorage.removeItem('sz-face')}catch(e){}faceCardUI()});
 $('fc').addEventListener('click',()=>{if(!faceDesc)return faceEnroll();faceOn=!faceOn;sv('sz-faceon',faceOn);faceCardUI()});
 faceCardUI();
-if(faceAvail()&&faceOn&&faceDesc)setTimeout(faceVerify,1500);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-lastFace>10*60e3)setTimeout(faceVerify,800)});
+if(faceAvail()&&faceOn&&faceDesc&&!ld('sz-faceok',false))setTimeout(faceVerify,1500);
+// a câmera só abre uma vez depois do cadastro; não reabre ao voltar pro app
 /* ---------- atualização automática (app do Android) ---------- */
 let myBuild=0,updUrl='',updN=0;
 async function checkUpdate(manual){

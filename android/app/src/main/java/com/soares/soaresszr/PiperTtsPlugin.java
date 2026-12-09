@@ -115,18 +115,51 @@ public class PiperTtsPlugin extends Plugin {
         worker.execute(() -> {
             ensureReady();
             if (tts == null) { call.reject("voz indisponível: " + initError); return; }
+            AudioTrack t = null;
             try {
+                // Fala em fluxo: a primeira frase começa a tocar enquanto as próximas são geradas.
+                int rate = tts.sampleRate();
+                long written = 0;
                 for (String part : sentences(text)) {
                     if (myGen != generation) break;
                     GeneratedAudio audio = tts.generate(part, 0, speed);
                     if (myGen != generation) break;
-                    play(audio.getSamples(), audio.getSampleRate(), myGen);
+                    float[] smp = audio.getSamples();
+                    if (smp == null || smp.length == 0) continue;
+                    if (t == null) {
+                        t = new AudioTrack.Builder()
+                                .setAudioAttributes(new AudioAttributes.Builder()
+                                        .setUsage(AudioAttributes.USAGE_ASSISTANT)
+                                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+                                .setAudioFormat(new AudioFormat.Builder()
+                                        .setEncoding(AudioFormat.ENCODING_PCM_FLOAT)
+                                        .setSampleRate(rate)
+                                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+                                .setBufferSizeInBytes(rate * 4 * 30)
+                                .setTransferMode(AudioTrack.MODE_STREAM)
+                                .build();
+                        track = t;
+                        t.play();
+                    }
+                    t.write(smp, 0, smp.length, AudioTrack.WRITE_BLOCKING);
+                    written += smp.length;
+                }
+                if (t != null) {
+                    // espera terminar de tocar (ou ser interrompida)
+                    while (myGen == generation && t.getPlaybackHeadPosition() < written) Thread.sleep(30);
+                    Thread.sleep(60);
                 }
                 JSObject r = new JSObject();
                 r.put("interrupted", myGen != generation);
                 call.resolve(r);
-            } catch (Throwable t) {
-                call.reject("erro na voz: " + t.getMessage());
+            } catch (Throwable e) {
+                call.reject("erro na voz: " + e.getMessage());
+            } finally {
+                if (t != null) {
+                    try { t.stop(); } catch (Exception ignored) {}
+                    t.release();
+                    if (track == t) track = null;
+                }
             }
         });
     }
@@ -147,7 +180,7 @@ public class PiperTtsPlugin extends Plugin {
             if (s.isEmpty()) continue;
             if (cur.length() > 0) cur.append(' ');
             cur.append(s);
-            if (cur.length() > 40) { out.add(cur.toString()); cur.setLength(0); }
+            if (cur.length() > (out.isEmpty() ? 1 : 120)) { out.add(cur.toString()); cur.setLength(0); }
         }
         if (cur.length() > 0) out.add(cur.toString());
         if (out.isEmpty() && !text.trim().isEmpty()) out.add(text.trim());
