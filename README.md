@@ -32,3 +32,6 @@ Na primeira abertura, a engrenagem abre sozinha: cole a sua chave do Groq ([cons
 
 ## Como atualizar
 Edite os arquivos e envie para a branch `main`. O GitHub Actions monta um novo APK (uns 10–15 minutos) e publica em **Releases**.
+
+## Atualizações
+O app avisa quando sai versão nova: é só tocar em **Atualizar**. A assinatura fixa vem do segredo `GOAT_KEYSTORE` do repositório, então cada versão instala por cima sem apagar chaves, memória ou configurações.
