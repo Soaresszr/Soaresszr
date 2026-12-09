@@ -13,8 +13,8 @@ android {
     defaultConfig {
         applicationId "com.soares.soaresszr"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode Integer.parseInt(System.getenv("GITHUB_RUN_NUMBER") ?: "1")
+        versionName "1." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         ndk {
             abiFilters 'arm64-v8a', 'armeabi-v7a'
@@ -28,7 +28,22 @@ android {
     androidResources {
         noCompress 'onnx'
     }
+    // Assinatura fixa do GOAT: o arquivo vem do segredo GOAT_KEYSTORE do GitHub,
+    // assim cada versão nova instala por cima sem apagar nada.
+    signingConfigs {
+        goat {
+            storeFile file('goat.keystore')
+            storePassword 'goatgoat'
+            keyAlias 'goat'
+            keyPassword 'goatgoat'
+        }
+    }
     buildTypes {
+        debug {
+            if (file('goat.keystore').exists()) {
+                signingConfig signingConfigs.goat
+            }
+        }
         release {
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'

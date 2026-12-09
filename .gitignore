@@ -1,3 +1,6 @@
 node_modules/
 .DS_Store
 *.apk
+goat.keystore
+*.keystore
+www/version.json

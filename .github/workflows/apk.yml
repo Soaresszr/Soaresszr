@@ -30,6 +30,21 @@ jobs:
       - name: Instalar dependências
         run: npm ci
 
+      - name: Número da versão
+        run: |
+          echo '{"build": ${{ github.run_number }}}' > www/version.json
+
+      - name: Assinatura fixa
+        env:
+          GOAT_KEYSTORE: ${{ secrets.GOAT_KEYSTORE }}
+        run: |
+          if [ -n "$GOAT_KEYSTORE" ]; then
+            echo "$GOAT_KEYSTORE" | base64 -d > android/app/goat.keystore
+            echo "Assinatura fixa ativada"
+          else
+            echo "Sem o segredo GOAT_KEYSTORE: usando assinatura temporária"
+          fi
+
       - name: Copiar a interface para o app
         run: npx cap sync android
 

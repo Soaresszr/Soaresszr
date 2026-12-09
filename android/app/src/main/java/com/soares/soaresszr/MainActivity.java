@@ -14,6 +14,7 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(PiperTtsPlugin.class);
         registerPlugin(WakeWordPlugin.class);
+        registerPlugin(AtualizadorPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         handleWake(getIntent());
