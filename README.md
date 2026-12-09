@@ -13,6 +13,7 @@ Criado e desenvolvido por **Renato Soares**.
 - **Inteligência:** responde qualquer pergunta com o Groq (chave grátis) ou o Claude (chave da Anthropic). Se um falhar, usa o outro.
 - **Pesquisa na internet:** notícias, cotação, clima e afins.
 - **Abre apps e sites:** "abre o YouTube", "toca Henrique e Juliano", "como chegar no shopping…".
+- **Reconhecimento facial:** cadastre seu rosto na engrenagem; ao abrir, ele te reconhece e diz "Olá, chefe Renato. Estou à disposição." Tudo fica só no celular (face-api, offline).
 - **Memória:** guarda o que você conta sobre você e lembra nas próximas conversas.
 - **Lembretes e agenda:** notificações no horário e compromissos na agenda do Google.
 
