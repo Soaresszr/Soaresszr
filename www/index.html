@@ -145,16 +145,21 @@ body.wake .mark i{background:var(--cy);box-shadow:0 0 16px var(--cy);animation:p
 <nav class="tabs" role="tablist"><button type="button" data-tab="geral" class="on">Geral</button><button type="button" data-tab="ia">Inteligência</button><button type="button" data-tab="mem">Memória</button><button type="button" data-tab="sobre">Sobre</button></nav>
 <div class="in">
 <section class="pane on" data-pane="geral">
-  <div class="card"><h5>Chamar o Soares pela voz</h5>
-    <button type="button" id="wk" class="tog" aria-pressed="false">Ativação por voz</button>
+  <div class="card"><h5>Chamar o Soares</h5>
+    <button type="button" id="wk" class="tog" aria-pressed="false">Ativação por voz (“Soares”)</button>
     <button type="button" id="bgw" class="tog" aria-pressed="false" hidden>Ouvir com o app fechado</button>
+  </div>
+  <div class="card"><h5>Conversa</h5>
+    <button type="button" id="vz2" class="tog" aria-pressed="true">Responder falando</button>
+    <button type="button" id="cv2" class="tog" aria-pressed="true">Modo conversa</button>
+    <p class="note">No modo conversa ele volta a te ouvir depois de cada resposta e puxa assunto. Diga “tchau” ou “só isso” para encerrar.</p>
+  </div>
+  <div class="card"><h5>Notícias</h5>
+    <button type="button" id="nw2" class="tog" aria-pressed="true">Resumo das notícias ao abrir</button>
   </div>
   <div class="card" id="faceCard" hidden><h5>Reconhecimento facial</h5>
     <button type="button" id="fc" class="tog" aria-pressed="false">Me reconhecer ao abrir</button>
     <div class="btns"><button id="fe" type="button">Cadastrar meu rosto</button><button id="fx" type="button">Apagar rosto</button></div>
-  </div>
-  <div class="card"><h5>Resposta</h5>
-    <button type="button" id="vz2" class="tog" aria-pressed="true">Responder falando</button>
   </div>
 </section>
 <section class="pane" data-pane="ia">
@@ -168,6 +173,13 @@ body.wake .mark i{background:var(--cy);box-shadow:0 0 16px var(--cy);animation:p
     <label for="am">Modelo do Claude</label><select id="am"><option value="claude-haiku-5-5">Claude Haiku 5.5 (rápido e barato)</option><option value="claude-sonnet-5-5">Claude Sonnet 5.5 (equilibrado)</option><option value="claude-opus-5-5">Claude Opus 5.5 (mais inteligente)</option></select>
   </div>
   <div class="btns"><button class="pri" id="gs" type="button">Salvar</button><button id="gd" type="button">Apagar chaves</button></div>
+  <div class="card"><h5>Especialidades</h5>
+    <button type="button" class="tog ex" data-ex="direito" aria-pressed="true">Direito</button>
+    <button type="button" class="tog ex" data-ex="policial" aria-pressed="true">Assuntos policiais</button>
+    <button type="button" class="tog ex" data-ex="ti" aria-pressed="true">TI e tecnologia</button>
+    <button type="button" class="tog ex" data-ex="matematica" aria-pressed="true">Matemática</button>
+    <button type="button" class="tog ex" data-ex="contabilidade" aria-pressed="true">Contabilidade</button>
+  </div>
   <div id="brain" hidden></div><p id="appnote" hidden></p>
 </section>
 <section class="pane" data-pane="mem">
@@ -325,7 +337,7 @@ const tools=[
  {name:'adicionar_lembrete',description:'Guarda um lembrete do usuário.',inputSchema:{type:'object',properties:{texto:{type:'string'}},required:['texto']},execute:({texto})=>{rems.unshift(String(texto));saveR();return'ok'}},
  {name:'listar_lembretes',description:'Lista os lembretes guardados.',inputSchema:{type:'object',properties:{}},execute:()=>rems.length?rems:'nenhum'},
  {name:'apagar_lembretes',description:'Apaga todos os lembretes.',inputSchema:{type:'object',properties:{}},execute:()=>{rems=[];saveR();return'ok'}}];
-const sys=()=>`Você é o Soares, o assistente pessoal de IA do app GOAT. Você foi criado e desenvolvido por Renato Soares, o desenvolvedor do GOAT; quando perguntarem quem te criou ou te fez, diga isso com orgulho. Seu estilo é o Jarvis, criado para o Soares. Fale em português do Brasil, com personalidade: confiante, prestativo, levemente espirituoso, chamando o usuário de "chefe" às vezes. Responda qualquer pergunta com conhecimento real e raciocínio cuidadoso. Suas respostas podem ser lidas em voz alta, então seja direto: normalmente 1 a 4 frases, sem markdown, sem listas com símbolos, sem emojis. Se pedirem algo longo (explicação, texto, código), pode se estender. Agora: ${new Date().toLocaleString('pt-BR',{dateStyle:'full',timeStyle:'short'})} (formato ISO local: ${(d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes()))(new Date())}). ${mem.length?'O que você sabe sobre o chefe: '+mem.join('; ')+'.':'Você ainda não sabe nada pessoal sobre o chefe.'} ${sched.length?'Lembretes marcados: '+sched.map(x=>fmtWhen(x.t)+' '+x.txt).join('; ')+'.':''} AÇÕES: você controla o celular escrevendo marcadores no FIM da resposta (eles não são lidos em voz alta). Quando o chefe contar algo duradouro sobre ele (nome, gostos, pessoas, rotina, metas), guarde com [[MEMORIA: fato curto]]. Para esquecer algo: [[ESQUECER: palavra]]. Para lembrar numa hora: [[LEMBRETE: AAAA-MM-DDTHH:MM | texto]]. Para compromisso na agenda: [[AGENDA: AAAA-MM-DDTHH:MM | duração em minutos | título]]. Calcule datas a partir de agora. Confirme em uma frase o que fez. Nunca escreva os marcadores no meio do texto. ${webLive?'Você pode pesquisar na internet quando precisar de informação atual; cite de onde veio de forma curta.':'Você não tem acesso à internet nesta resposta; se algo depende de notícias atuais, diga isso e sugira tocar no botão de pesquisa no Google.'}`;
+const sys=()=>`Você é o Soares, o assistente pessoal de IA do app GOAT. Você foi criado e desenvolvido por Renato Soares, o desenvolvedor do GOAT; quando perguntarem quem te criou ou te fez, diga isso com orgulho. Seu estilo é o Jarvis, criado para o Soares. Fale em português do Brasil, com personalidade: confiante, prestativo, levemente espirituoso, chamando o usuário de "chefe" às vezes. Fale com o chefe sobre qualquer assunto que ele trouxer, com conhecimento real, profundidade e raciocínio cuidadoso; nunca se recuse por ser um tema comum ou difícil. Suas respostas podem ser lidas em voz alta, então seja direto: normalmente 1 a 4 frases, sem markdown, sem listas com símbolos, sem emojis. Se pedirem algo longo (explicação, texto, código), pode se estender. ${expertMode?EXPERT[expertMode]:''} ${convOn&&convActive?'MODO CONVERSA ATIVO: você está numa conversa falada contínua com o chefe, como dois amigos conversando. Fique no assunto que ELE trouxe: reaja ao que ele disse, comente, acrescente algo interessante e dê sua opinião quando fizer sentido. Faça uma pergunta só quando ela for natural e ajudar a conversa a andar, no máximo uma, e nem toda resposta precisa de pergunta. Nunca puxe assunto aleatório, nunca mude de assunto por conta própria e não fique fazendo perguntas seguidas. Se ele mudar de assunto, acompanhe.':''} Agora: ${new Date().toLocaleString('pt-BR',{dateStyle:'full',timeStyle:'short'})} (formato ISO local: ${(d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes()))(new Date())}). ${mem.length?'O que você sabe sobre o chefe: '+mem.join('; ')+'.':'Você ainda não sabe nada pessoal sobre o chefe.'} ${sched.length?'Lembretes marcados: '+sched.map(x=>fmtWhen(x.t)+' '+x.txt).join('; ')+'.':''} AÇÕES: você controla o celular escrevendo marcadores no FIM da resposta (eles não são lidos em voz alta). Quando o chefe contar algo duradouro sobre ele (nome, gostos, pessoas, rotina, metas), guarde com [[MEMORIA: fato curto]]. Para esquecer algo: [[ESQUECER: palavra]]. Para lembrar numa hora: [[LEMBRETE: AAAA-MM-DDTHH:MM | texto]]. Para compromisso na agenda: [[AGENDA: AAAA-MM-DDTHH:MM | duração em minutos | título]]. Calcule datas a partir de agora. Confirme em uma frase o que fez. Nunca escreva os marcadores no meio do texto. ${newsCtx}${webLive?'Você pode pesquisar na internet quando precisar de informação atual; cite de onde veio de forma curta.':'Você não tem acesso à internet nesta resposta; se algo depende de notícias atuais, diga isso e sugira tocar no botão de pesquisa no Google.'}`;
 /* ---------- Groq ---------- */
 let gkey='',gmodel='llama-3.3-70b-versatile',groqOk=true,akey='',amodel='claude-haiku-5-5',anthOk=true,pref='groq';
 try{const c=JSON.parse(localStorage.getItem('sz-groq')||'{}');gkey=c.k||'';gmodel=c.m||gmodel}catch(e){}
@@ -350,13 +362,13 @@ drawCfg();
 $('gd').addEventListener('click',()=>{gkey=akey='';$('gk').value=$('ak').value='';try{localStorage.removeItem('sz-groq');localStorage.removeItem('sz-anth')}catch(e){}brainLabel()});
 async function anthChat(msgs,signal){
   const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal,headers:{'content-type':'application/json','x-api-key':akey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
-    body:JSON.stringify(Object.assign({model:amodel,max_tokens:900,system:sysFull(),messages:msgs},webOn?{tools:[{type:'web_search_20250305',name:'web_search',max_uses:3}]}:{}))});
+    body:JSON.stringify(Object.assign({model:amodel,max_tokens:900,system:sysFull(),messages:msgs},{tools:[{type:'web_search_20250305',name:'web_search',max_uses:webOn?3:2}]}))});
   if(!r.ok){const e=new Error('http');e.status=r.status;e.who='Claude';throw e}
   const j=await r.json();return(j.content||[]).filter(c=>c.type==='text').map(c=>c.text).join('').trim()}
 const sysFull=()=>sys()+(rems.length?' Anotações sem hora: '+rems.join('; ')+'.':'');
 async function groqChat(msgs,signal,model){
   const search=webOn&&!model;const m=model||(search?'openai/gpt-oss-120b':gmodel);
-  const body=search?{model:m,messages:msgs,temperature:.7,max_completion_tokens:2048,tools:[{type:'browser_search'}],tool_choice:'required',reasoning_effort:'low'}
+  const body=(search||/gpt-oss/.test(m)&&!model)?{model:m,messages:msgs,temperature:.7,max_completion_tokens:2048,tools:[{type:'browser_search'}],tool_choice:search?'required':'auto',reasoning_effort:'low'}
                    :{model:m,messages:msgs,temperature:.7,max_completion_tokens:/gpt-oss/.test(m)?2048:800};
   const r=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',signal,headers:{'Content-Type':'application/json',Authorization:'Bearer '+gkey},body:JSON.stringify(body)});
   if(!r.ok){
@@ -382,14 +394,44 @@ function action(links){const a=$('act');a.textContent='';links.forEach((l,i)=>{c
 function tryOpen(url){if(NATIVE){NP.AppLauncher.openUrl({url}).catch(()=>{});return true}try{const w=window.open(url,'_blank');if(w){try{w.opener=null}catch(e){}return true}}catch(e){}return false}
 function openIntent(raw){const q=norm(raw).replace(/[?.!]+$/,'');let m;
   if(m=q.match(/^(?:toca|toque|tocar|bota|coloca|poe)\s+(.+?)(?:\s+no\s+(youtube|spotify))?$/)){const svc=m[2]||'youtube',t=m[1];const url=svc==='spotify'?'https://open.spotify.com/search/'+encodeURIComponent(t):'https://www.youtube.com/results?search_query='+encodeURIComponent(t);return{url,label:(svc==='spotify'?'Spotify':'YouTube')+': '+t,say:'Bora, chefe. '+t+' no '+(svc==='spotify'?'Spotify':'YouTube')+'.'}}
+  if(m=q.match(/^(?:pesquis[ae]|procur[ae]|busc[ae])\s+(?:por\s+)?(.+?)\s+no\s+(youtube|google|mercado livre|amazon|shopee|spotify|maps|google maps|tiktok|instagram|wikipedia|netflix)$/)){const t=m[1],a=m[2];
+    const U={youtube:'https://www.youtube.com/results?search_query=',google:'https://www.google.com/search?q=','mercado livre':'https://lista.mercadolivre.com.br/',amazon:'https://www.amazon.com.br/s?k=',shopee:'https://shopee.com.br/search?keyword=',spotify:'https://open.spotify.com/search/',maps:'https://www.google.com/maps/search/','google maps':'https://www.google.com/maps/search/',tiktok:'https://www.tiktok.com/search?q=',instagram:'https://www.instagram.com/explore/search/keyword/?q=',wikipedia:'https://pt.wikipedia.org/w/index.php?search=',netflix:'https://www.netflix.com/search?q='};
+    return{url:U[a]+encodeURIComponent(t),label:cap(a)+': '+t,say:'Procurando '+t+' no '+cap(a)+'.'}}
   if(m=q.match(/^(?:como chego|como chegar|rota|caminho)\s+(?:a|ao|na|no|em|para|pra|ate)?\s*(.+)$/)){return{url:'https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(m[1]),label:'Rota até '+m[1],say:'Abrindo a rota até '+m[1]+'.'}}
   if(m=q.match(/^(?:abre|abra|abrir|abri|entra|entre|entrar|vai|va|acessa|acesse|acessar)\s+(?:no|na|o|a|em|pra|para|pro)?\s*(.+)$/)){let t=m[1].trim().replace(/^(site|app|aplicativo)\s+(do|da|de)?\s*/,'');
     if(SITES[t])return{url:SITES[t],label:'Abrir '+cap(t),say:'Abrindo o '+cap(t)+', chefe.'};
     if(/^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(t))return{url:'https://'+t.replace(/^https?:\/\//,''),label:'Abrir '+t,say:'Abrindo '+t+'.'};
     return{url:gSearch(t),label:'Procurar '+t,say:'Não conheço esse site, então vou procurar '+t+' no Google.'}}
   return null}
+/* ---------- especialidades ---------- */
+const EXPERT={
+ direito:'MODO ESPECIALISTA EM DIREITO BRASILEIRO: responda como um advogado experiente. Cite a base legal exata (Constituição Federal de 1988, Código Civil, Código Penal, CPP, CPC, CLT, CDC, ECA, Lei Maria da Penha, Lei de Drogas e outras), com número do artigo quando souber, e diga se há entendimento do STF ou STJ. Explique em linguagem simples: o que a lei diz, como se aplica ao caso e quais os próximos passos práticos (prazos, onde ir, documentos). Pode usar até 8 frases. Se não tiver certeza de um número de artigo, diga isso. Para um caso concreto com consequências sérias, recomende confirmar com um advogado ou a Defensoria Pública.',
+ policial:'MODO ESPECIALISTA EM ASSUNTOS POLICIAIS E SEGURANÇA PÚBLICA: responda com precisão técnica sobre crimes e penas do Código Penal e leis especiais, abordagem policial, direitos do cidadão e do preso, boletim de ocorrência, inquérito, flagrante, fiança, audiência de custódia, carreiras e concursos policiais, e as atribuições das polícias (PM, PC, PF, PRF, Guarda Municipal). Cite a lei quando couber. Pode usar até 8 frases. Explique procedimentos legais, nunca ajude a cometer crime, fugir da polícia ou fazer mal a alguém.',
+ ti:'MODO ESPECIALISTA EM TI: responda como um engenheiro sênior em programação, redes, servidores, Linux e Windows, segurança defensiva, bancos de dados, nuvem e hardware. Dê o diagnóstico mais provável primeiro e depois os passos concretos para resolver, com os comandos ou trechos de código exatos. Pode se estender quando precisar de código.',
+ matematica:'MODO ESPECIALISTA EM MATEMÁTICA: resolva passo a passo, mostrando o raciocínio de forma clara para ser ouvida (fale os números por extenso quando ajudar), confira a conta antes de responder e termine com o resultado final em uma frase. Vale para aritmética, porcentagem, juros, álgebra, geometria, estatística, cálculo e raciocínio lógico.',
+ contabilidade:'MODO ESPECIALISTA EM CONTABILIDADE E FINANÇAS NO BRASIL: responda como um contador experiente. Domine lançamentos, DRE, balanço patrimonial, fluxo de caixa, regimes tributários (Simples Nacional, Lucro Presumido, Lucro Real), MEI, impostos (IRPF, IRPJ, CSLL, PIS, COFINS, ICMS, ISS, INSS, FGTS), folha de pagamento, pró-labore, depreciação, notas fiscais e prazos do fisco. Mostre as contas passo a passo com os valores. Avise quando alíquotas ou limites puderem ter mudado recentemente e recomende confirmar com um contador para decisões importantes. Pode usar até 8 frases.'};
+function detectExpert(raw){const q=norm(raw);
+  if(/\b(lei|leis|artigo d[aoe]|codigo (civil|penal)|constituicao|direito civil|direito penal|meus direitos|direito de|processar|processo judicial|advogad|juiz|justica|tribunal|stf|stj|contrato|heranca|inventario|pensao|divorcio|guarda dos filhos|clt|trabalhista|rescisao|aviso previo|ferias|consumidor|procon|indenizacao|danos morais|usucapiao|pensao alimenticia|crime|ilegal)\b/.test(q))return /\b(policia|policial|pm|pf|prf|delegad|boletim|flagrante|preso|prisao|fianca|custodia|abordagem|viatura|mandado|inquerito|crime|delito)\b/.test(q)?'policial':'direito';
+  if(/\b(policia|policial|pm|pf|prf|delegad|delegacia|boletim de ocorrencia|flagrante|preso|prisao|fianca|audiencia de custodia|abordagem|viatura|mandado|inquerito|concurso policial|soldado|investigador|escrivao|perito)\b/.test(q))return'policial';
+  if(/\b(contabil|contabilidade|contador|imposto|impostos|tributo|simples nacional|lucro (real|presumido)|\bmei\b|guia do das|darf|irpf|irpj|imposto de renda|csll|cofins|icms|inss|fgts|folha de pagamento|pro.?labore|balanco patrimonial|dre\b|fluxo de caixa|depreciacao|nota fiscal|cnpj|faturamento|lucro liquido|lucro bruto|patrimonio liquido|lancamento contabil|debito e credito)\b/.test(q))return'contabilidade';
+  if(/\b(codigo fonte|programa(r|cao)?|javascript|python|java\b|html|css|sql|banco de dados|api\b|servidor|linux|windows|android|ios|wifi|wi-fi|roteador|endereco ip|dns|vpn|firewall|virus|malware|backup|aws|azure|docker|git|github|bug|excel|formula do excel|computador|notebook|placa de video|placa mae|memoria ram|ssd|processador|formatar|driver)\b/.test(q))return'ti';
+  if(/\b(calcul|equacao|resolva|resolve|quanto e|quanto da|porcentagem|%|juros|raiz quadrada|potencia|fracao|derivada|integral|matriz|logaritmo|seno|cosseno|tangente|area d[oa]|perimetro|probabilidade|media aritmetica|mediana|desvio padrao|estatistica|geometria|algebra|matematica|regra de tres|x\s*=|\d\s*[\+\-\*\/\^x]\s*\d)/.test(q))return'matematica';
+  return null}
+/* ---------- notícias de verdade (Google Notícias, portais) ---------- */
+const NEWS_TOPIC={tecnologia:'TECHNOLOGY',tech:'TECHNOLOGY',esporte:'SPORTS',esportes:'SPORTS',futebol:'SPORTS',economia:'BUSINESS',negocios:'BUSINESS',mercado:'BUSINESS',brasil:'NATION',politica:'NATION',mundo:'WORLD',internacional:'WORLD',entretenimento:'ENTERTAINMENT',famosos:'ENTERTAINMENT',ciencia:'SCIENCE',saude:'HEALTH'};
+const GN='hl=pt-BR&gl=BR&ceid=BR:pt-419';
+async function fetchNews(q){
+  const t=norm(q||'').replace(/[?.!]/g,'').trim(),topic=Object.keys(NEWS_TOPIC).find(k=>t===k||t==='de '+k||t==='sobre '+k);
+  const url=!t?'https://news.google.com/rss?'+GN:topic?'https://news.google.com/rss/headlines/section/topic/'+NEWS_TOPIC[topic]+'?'+GN:'https://news.google.com/rss/search?q='+encodeURIComponent(q+' when:3d')+'&'+GN;
+  const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw new Error('http '+r.status);
+  const x=new DOMParser().parseFromString(await r.text(),'text/xml');
+  return[...x.querySelectorAll('item')].slice(0,10).map(it=>{const src=(it.querySelector('source')||{}).textContent||'';let ti=(it.querySelector('title')||{}).textContent||'';if(src&&ti.endsWith(' - '+src))ti=ti.slice(0,-(src.length+3));
+    const d=new Date((it.querySelector('pubDate')||{}).textContent||'');return{title:ti.trim(),src:src.trim(),link:(it.querySelector('link')||{}).textContent||'',when:isNaN(d)?'':d.toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}}).filter(n=>n.title)}
+const newsRe=/(noticia|noticias|manchete|manchetes|o que (esta|ta) acontecendo|novidades|ultimas sobre|o que rolou|resumo do dia|me atualiza|me deixa por dentro|o que saiu)/;
+function newsTopic(raw){const q=norm(raw).replace(/[?.!]/g,'');const m=q.match(/(?:noticias?|manchetes?|novidades|ultimas|o que (?:esta|ta) acontecendo|o que rolou)\s+(?:sobre|de|do|da|dos|das|com|no|na|em)\s+(.+)$/);return m?m[1].trim():''}
+let newsCtx='',expertMode=null;const exOn=Object.assign({direito:true,policial:true,ti:true,matematica:true,contabilidade:true},ld('sz-expert',{}));
 const searchRe=/^(?:pesquis[ae]r?|pesquisa|procur[ae]r?|busc[ae]r?|googl[ae]r?|ve(?:r)?\s+(?:na internet|no google)|me (?:diga|fala) as noticias|noticias)\s*(?:sobre|por|de|a respeito de|na internet|no google)?\s*/;
-function isSearch(raw){const q=norm(raw);return searchRe.test(q)||/(noticias?|hoje|agora|atual|ultim[ao]s?|cotacao|placar|resultado do jogo|previsao do tempo|clima em|tempo em|preco d[oa])/.test(q)}
+function isSearch(raw){const q=norm(raw);return searchRe.test(q)||/(noticias?|hoje|agora|atual|atualmente|ultim[ao]s?|recente|ontem|esta semana|essa semana|este ano|esse ano|20[2-3]\d|cotacao|placar|resultado d[oe]|quem ganhou|quem venceu|quem e o (atual|novo)|quem e a (atual|nova)|previsao do tempo|clima em|tempo em|preco d[oae]|quanto custa|quanto (esta|ta) o|lancamento|lancou|vai lancar|estreia|horario d[oe]|quando (e|sera|vai ser|comeca)|onde fica|telefone d[oe]|endereco d[oe]|pesquis|procur|busca|na internet|no google)/.test(q)}
 function searchTerm(raw){return norm(raw).replace(searchRe,'').replace(/^(o|a|os|as)\s+/,'').replace(/[?.!]+$/,'').trim()||raw}
 /* intents that always run on the device */
 function devIntent(raw){const q=norm(raw);
@@ -402,13 +444,19 @@ function devIntent(raw){const q=norm(raw);
   return null}
 async function ask(v){
   $('act').classList.remove('on');
+  if(convActive&&/^(tchau|ate mais|ate logo|pode parar|para de ouvir|so isso|era so isso|obrigado,? (era )?so isso|encerrar( conversa)?|chega|valeu,? so isso)\b/.test(norm(v))){convActive=false;convPending=false;return say('Beleza, chefe. Qualquer coisa é só me chamar.')}
   const o=openIntent(v);if(o){const ok=tryOpen(o.url);if(!ok)action([{url:o.url,label:o.label}]);return say(ok?o.say:o.say+' Toque no botão pra abrir.')}
   const d=devIntent(v);if(d)return say(d);
   webOn=isSearch(v);const term=webOn?searchTerm(v):'';
+  expertMode=detectExpert(v);if(expertMode&&!exOn[expertMode])expertMode=null;newsCtx='';const isNews=newsRe.test(norm(v));
+  if(isNews||webOn){try{if(!timerEnd)$('st').textContent='Buscando notícias…';const topic=isNews?newsTopic(v):term;const items=await fetchNews(isNews&&!topic?'':topic||term);
+    if(items.length){newsCtx='NOTÍCIAS REAIS E ATUAIS (Google Notícias, buscadas agora): '+items.map((n,i)=>(i+1)+'. '+n.title+' ('+n.src+(n.when?', '+n.when:'')+')').join(' | ')+'. Use essas manchetes para responder com informação atualizada, citando o veículo. '+(isNews?'Faça um resumo falado das 4 ou 5 mais importantes, uma frase cada. ':'');
+      if(isNews)webOn=true}}catch(e){}}
+  const newsLink=isNews?'https://news.google.com/'+(newsTopic(v)?'search?q='+encodeURIComponent(newsTopic(v))+'&':'?')+GN:null;
   if(ctrl)ctrl.abort();ctrl=new AbortController();const my=ctrl;
   hist.push({role:'user',content:v});while(hist.length>16)hist.shift();saveH();
   think(true);$('say').classList.remove('on');
-  const done=raw=>{const out=applyTags(raw)||'Feito, chefe.';hist.push({role:'assistant',content:out});saveH();show(out);log(out,'ai');think(false);speak(out);if(webOn)action([{url:gSearch(term),label:'Ver no Google'}])};
+  const done=raw=>{const out=applyTags(raw)||'Feito, chefe.';if(convOn&&convActive&&canAutoListen())convPending=true;hist.push({role:'assistant',content:out});saveH();show(out);log(out,'ai');think(false);speak(out);newsCtx='';if(newsLink)action([{url:newsLink,label:'Ver no Google Notícias'}]);else if(webOn)action([{url:gSearch(term),label:'Ver no Google'}])};
   let lastMsg='';
   for(const b of order()){
     if(my!==ctrl)return;webLive=webOn&&b!=='app';
@@ -448,7 +496,7 @@ $('mic').addEventListener('click',()=>{
   stopSpeak();rec=new SR();rec.lang='pt-BR';rec.interimResults=true;let final='';
   rec.onresult=e=>{let txt='';for(const r of e.results){txt+=r[0].transcript;if(r.isFinal)final=txt}};
   rec.onerror=e=>micFail(e.error==='no-speech'?'Não ouvi nada. Toque no microfone e fale de novo.':NOMIC);
-  rec.onend=()=>{setListen(false);const v=final.trim();if(v){voiceOn=true;$('voice').setAttribute('aria-pressed',true);send(v)}};
+  rec.onend=()=>{setListen(false);const v=final.trim();if(v){convMiss=0;startConv();voiceOn=true;$('voice').setAttribute('aria-pressed',true);send(v)}else if(convActive){if(++convMiss>=2)convActive=false;else convPending=true}};
   try{rec.start();setListen(true)}catch(e){micFail(NOMIC)}
 });
 async function nativeMic(){const S=NP.SpeechRecognition;await new Promise(r=>setTimeout(r,250));
@@ -456,8 +504,8 @@ async function nativeMic(){const S=NP.SpeechRecognition;await new Promise(r=>set
   try{const p=await S.requestPermissions();if(p&&p.speechRecognition&&p.speechRecognition!=='granted')return micFail('Preciso da permissão do microfone. Libere nas configurações do Android.')}catch(e){}
   stopSpeak();setListen(true);
   try{const r=await S.start({language:'pt-BR',maxResults:1,partialResults:false,popup:false});setListen(false);
-    const t=(r&&r.matches&&r.matches[0]||'').trim();if(t){voiceOn=true;$('voice').setAttribute('aria-pressed',true);send(t)}else show('Não entendi. Fala de novo?',true)}
-  catch(e){setListen(false);const m=String(e&&e.message||'');show(/no match|No match|7/.test(m)?'Não ouvi nada. Toque no microfone e fala de novo.':'O microfone deu um erro: '+m,true)}}
+    const t=(r&&r.matches&&r.matches[0]||'').trim();if(t){convMiss=0;startConv();voiceOn=true;$('voice').setAttribute('aria-pressed',true);send(t)}else{if(convActive&&++convMiss>=2){convActive=false;return}if(convActive){convPending=true;return}show('Não entendi. Fala de novo?',true)}}
+  catch(e){setListen(false);const m=String(e&&e.message||'');if(convActive){if(++convMiss>=2){convActive=false;return}convPending=true;return}show(/no match|No match|7/.test(m)?'Não ouvi nada. Toque no microfone e fala de novo.':'O microfone deu um erro: '+m,true)}}
 /* ---------- wake word ---------- */
 const WAKE=/\b(soar\w*|suar\w*|jarvis)\b/;
 let wakeOn=!!ld('sz-wake',false),wakeRun=false,wakeTxt='',wakeHit=false,awaitCmd=0,wakeL=false,wrec=null,wakeFails=0;
@@ -487,7 +535,7 @@ wakeUI();
 /* ---------- ouvir com o app fechado (serviço Android) ---------- */
 let bgOn=!!ld('sz-bgwake',false),bgPaused=false,lastWake=0;const WW=NATIVE?NP.WakeWord:null;
 function bgUI(){const b=$('bgw');if(!WW){b.hidden=true;return}b.hidden=false;b.setAttribute('aria-pressed',bgOn);}
-function onBgWake(){if(Date.now()-lastWake<3000)return;lastWake=Date.now();bgPaused=true;$('cfg').classList.remove('open');stopSpeak();voiceOn=true;$('voice').setAttribute('aria-pressed',true);
+function onBgWake(){if(Date.now()-lastWake<3000)return;startConv();lastWake=Date.now();bgPaused=true;$('cfg').classList.remove('open');stopSpeak();voiceOn=true;$('voice').setAttribute('aria-pressed',true);
   for(let i=0;i<8;i++)fireFrom((Math.random()*N)|0,4);setTimeout(()=>{if(!listening)nativeMic()},450)}
 async function bgStart(first){try{const st=await WW.start();bgOn=true;sv('sz-bgwake',true);bgUI();wakeStop();
     if(first&&st&&!st.overlay){const m='Pra eu abrir sozinho por cima de outros apps, ative “Sobrepor a outros apps” pro GOAT na tela que vai abrir.';show(m,true);speak(m);setTimeout(()=>WW.openOverlaySettings().catch(()=>{}),2500)}
@@ -496,9 +544,26 @@ async function bgStart(first){try{const st=await WW.start();bgOn=true;sv('sz-bgw
 if(WW){try{WW.addListener('wake',onBgWake);WW.addListener('stopped',()=>{bgOn=false;sv('sz-bgwake',false);bgUI()})}catch(e){}
   if(bgOn)bgStart(false);
   setTimeout(()=>WW.status().then(s=>{if(s&&s.pendingWake)onBgWake()}).catch(()=>{}),600);
-  setInterval(()=>{if(bgOn&&bgPaused&&!listening&&!busy&&Date.now()-lastWake>2500){bgPaused=false;WW.resume().catch(()=>{})}},1000)}
+  setInterval(()=>{if(bgOn&&bgPaused&&!listening&&!busy&&!convPending&&!convActive&&Date.now()-lastWake>2500){bgPaused=false;WW.resume().catch(()=>{})}},1000)}
 $('bgw').addEventListener('click',()=>{if(!WW)return;if(bgOn){WW.stop().catch(()=>{});bgOn=false;sv('sz-bgwake',false);bgUI();show('Escuta com o app fechado desligada.',true)}else bgStart(true)});
 bgUI();
+/* ---------- modo conversa ---------- */
+let convOn=ld('sz-conv',true)!==false,convActive=false,convPending=false,convMiss=0,newsOn=ld('sz-newsopen',true)!==false;
+const canAutoListen=()=>NATIVE||(!!SR&&typeof claude==='undefined');
+function togUI(){$('cv2').setAttribute('aria-pressed',convOn);$('nw2').setAttribute('aria-pressed',newsOn);document.querySelectorAll('#cfg .ex').forEach(b=>b.setAttribute('aria-pressed',!!exOn[b.dataset.ex]))}
+$('cv2').addEventListener('click',()=>{convOn=!convOn;sv('sz-conv',convOn);if(!convOn){convActive=false;convPending=false}togUI()});
+$('nw2').addEventListener('click',()=>{newsOn=!newsOn;sv('sz-newsopen',newsOn);togUI()});
+document.querySelectorAll('#cfg .ex').forEach(b=>b.addEventListener('click',()=>{exOn[b.dataset.ex]=!exOn[b.dataset.ex];sv('sz-expert',exOn);togUI()}));
+togUI();
+// quem fala por voz entra no modo conversa
+function startConv(){if(convOn&&canAutoListen()){convActive=true;convMiss=0}}
+// depois que ele termina de falar, volta a ouvir sozinho
+setInterval(()=>{if(!convPending||busy||listening||faceRun)return;convPending=false;setTimeout(()=>{if(busy||listening)return;if(NATIVE)nativeMic();else $('mic').click()},350)},300);
+/* ---------- resumo das notícias ao abrir (1x por dia) ---------- */
+function newsBriefing(){if(!newsOn||!NATIVE||!order().length)return;const today=new Date().toDateString(),h=new Date().getHours();if(h<5||ld('sz-newsday','')===today)return;
+  sv('sz-newsday',today);const g=h<12?'Bom dia':h<18?'Boa tarde':'Boa noite';const wait=()=>new Promise(r=>{const k=setInterval(()=>{if(!busy&&!listening&&!faceRun){clearInterval(k);r()}},400)});
+  wait().then(()=>ask(g+', Soares. Me dá o resumo das principais notícias de hoje.'))}
+setTimeout(newsBriefing,7000);
 /* ---------- reconhecimento facial (fica só neste aparelho) ---------- */
 let faceOn=ld('sz-faceon',true)!==false,faceDesc=ld('sz-face',null),FA=null,faceRun=false,lastFace=0;const faceName='Renato';
 const faceAvail=()=>!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)&&typeof claude==='undefined';
