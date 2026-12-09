@@ -185,7 +185,6 @@ body.wake .mark i{background:var(--cy);box-shadow:0 0 16px var(--cy);animation:p
 <section class="pane" data-pane="mem">
   <div class="card"><h5>O que ele sabe sobre você</h5><ul id="memL" class="meml"></ul><div class="btns"><button id="memX" type="button">Apagar memória</button></div></div>
   <div class="card"><h5>Lembretes e compromissos</h5><ul id="agL" class="meml"></ul></div>
-  <div class="card" id="intrCard" hidden><h5>Acessos não reconhecidos</h5><ul id="intrL" class="meml"></ul><div class="btns"><button id="intrX" type="button">Limpar registro</button></div></div>
   <div class="card"><h5>Conversa</h5><div class="btns"><button id="histX" type="button">Limpar conversa</button></div></div>
 </section>
 <section class="pane" data-pane="sobre">
@@ -382,17 +381,18 @@ async function fillModelSelects(){
 async function anthChat(msgs,signal,tries=0){
   const model=await bestAnth(amodel),useTools=tries<2;
   const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal,headers:{'content-type':'application/json','x-api-key':akey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
-    body:JSON.stringify(Object.assign({model,max_tokens:700,system:sysFull(),messages:msgs},useTools&&webOn?{tools:[{type:'web_search_20250305',name:'web_search',max_uses:3}]}:{}))});
+    body:JSON.stringify(Object.assign({model,max_tokens:600,system:sysFull(),messages:msgs},useTools&&webOn&&!newsCtx?{tools:[{type:'web_search_20250305',name:'web_search',max_uses:3}]}:{}))});
   if(!r.ok){if(r.status===404&&tries<3){BADM.add(model);await anthModels(true);return anthChat(msgs,signal,tries+1)}
     if(r.status===400&&useTools&&webOn&&tries<3)return anthChat(msgs,signal,2);
     const e=new Error('http');e.status=r.status;e.who='Claude';throw e}
   const j=await r.json();return(j.content||[]).filter(c=>c.type==='text').map(c=>c.text).join('').trim()}
 async function groqChat(msgs,signal,tries=0){
   const L=await groqModels();let m=await bestGroq(gmodel),tools=null;
-  // pesquisa em tempo real: usa um modelo com busca na web, se existir na conta
-  if(webOn&&tries===0){const sm=['openai/gpt-oss-120b','openai/gpt-oss-20b'].find(x=>L.includes(x)&&!BADM.has(x));if(sm){m=sm;tools={tools:[{type:'browser_search'}],tool_choice:'auto',reasoning_effort:'low'}}
-    else{const cm=['groq/compound','groq/compound-mini'].find(x=>L.includes(x)&&!BADM.has(x));if(cm)m=cm}}
-  const body=Object.assign({model:m,messages:msgs,temperature:.6,max_completion_tokens:/gpt-oss|compound/.test(m)?1500:600},tools||{});
+  // só usa a busca lenta do próprio modelo se as fontes rápidas não trouxeram nada
+  if(webOn&&!newsCtx&&tries===0){const sm=['openai/gpt-oss-120b','openai/gpt-oss-20b'].find(x=>L.includes(x)&&!BADM.has(x));if(sm){m=sm;tools={tools:[{type:'browser_search'}],tool_choice:'auto'}}
+    else{const cm=['groq/compound-mini','groq/compound'].find(x=>L.includes(x)&&!BADM.has(x));if(cm)m=cm}}
+  const long=expertMode==='ti'||/\b(explica|explique|detalh|passo a passo|codigo|texto|redacao|lista)\b/.test(norm(msgs[msgs.length-1].content||''));
+  const body=Object.assign({model:m,messages:msgs,temperature:.6,max_completion_tokens:long?1400:(/gpt-oss|compound/.test(m)?700:350)},/gpt-oss/.test(m)?{reasoning_effort:'low'}:{},tools||{});
   const r=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',signal,headers:{'Content-Type':'application/json',Authorization:'Bearer '+gkey},body:JSON.stringify(body)});
   if(!r.ok){
     if((r.status===404||r.status===400||r.status===403)&&tries<3){if(r.status===404||r.status===403)BADM.add(m);if(r.status===404)await groqModels(true);return groqChat(msgs,signal,tries+1)}
@@ -449,7 +449,7 @@ async function fetchWiki(q){const r=await fetch('https://pt.wikipedia.org/w/api.
   const s=await (await fetch('https://pt.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent(t.title.replace(/ /g,'_')))).json();return s.extract?('Wikipédia, '+t.title+': '+s.extract.slice(0,700)):''}
 async function fetchDDG(q){const j=await (await fetch('https://api.duckduckgo.com/?format=json&no_html=1&skip_disambig=1&q='+encodeURIComponent(q))).json();return[j.Answer,j.AbstractText].filter(Boolean).join(' ').slice(0,600)}
 async function realtimeCtx(q,isNews){
-  const [n,w,d]=await Promise.allSettled([withTimeout(fetchNews(isNews?newsTopic(q):q),3500),isNews?Promise.resolve(''):withTimeout(fetchWiki(q),3000),isNews?Promise.resolve(''):withTimeout(fetchDDG(q),3000)]);
+  const [n,w,d]=await Promise.allSettled([withTimeout(fetchNews(isNews?newsTopic(q):q),2200),isNews?Promise.resolve(''):withTimeout(fetchWiki(q),1600),isNews?Promise.resolve(''):withTimeout(fetchDDG(q),1600)]);
   const items=n.status==='fulfilled'?n.value:[];let c='';
   if(items.length)c+='NOTÍCIAS REAIS E ATUAIS (Google Notícias, buscadas agora): '+items.map((x,i)=>(i+1)+'. '+x.title+' ('+x.src+(x.when?', '+x.when:'')+')').join(' | ')+'. ';
   if(w.status==='fulfilled'&&w.value)c+=w.value+' ';
@@ -495,13 +495,14 @@ async function ask(v){
   for(const b of order()){
     if(my!==ctrl)return;webLive=webOn&&b!=='app';
     try{
-      if(b==='anthropic'){const out=await anthChat(hist,my.signal);if(my!==ctrl)return;return done(out)}
-      if(b==='groq'){const out=await groqChat([{role:'system',content:sysFull()},...hist],my.signal);if(my!==ctrl)return;return done(out)}
+      if(b==='anthropic'){const out=await withTimeout(anthChat(hist,my.signal),12000);if(my!==ctrl)return;return done(out)}
+      if(b==='groq'){const out=await withTimeout(groqChat([{role:'system',content:sysFull()},...hist],my.signal),12000);if(my!==ctrl)return;return done(out)}
       let got='';
       const r=await ai([{role:'user',content:sys()+'\n\n(Início da conversa)'},{role:'assistant',content:'Entendido, chefe.'},...hist],{signal:my.signal,cache:false,modelTier:'default',tools,
         onText:({text})=>{if(my!==ctrl)return;got=text;if(text&&text!=='Thinking...')show(text.replace(/\[\[[^\]]*\]?\]?/g,''))}});
       if(my!==ctrl)return;return done((r.text||got).trim())}
     catch(e){if(my!==ctrl||(e&&e.name==='AbortError'))return;
+      if(e&&e.message==='tempo'){lastMsg='A internet tá lenta agora, chefe. Tenta de novo em instantes.';continue}
       if(b==='app'){if(e&&e.code==='not_granted')ai=null;lastMsg=e&&e.code==='rate_limited'?'Muitas perguntas seguidas, chefe. Me dá alguns segundos.':'';continue}
       const m=apiErr(e,b);if(m)lastMsg=m;}
   }
@@ -623,27 +624,20 @@ async function faceEnroll(){if(faceRun)return;faceRun=true;$('cfg').classList.re
     scanUI(true,'Rosto cadastrado',true);speak('Pronto, chefe '+faceName+'. Agora eu te reconheço.');await sleep(2200);scanUI(false)}
   catch(e){camClose();scanUI(true,'Câmera indisponível');show('Não consegui usar a câmera: '+String(e&&e.message||e),true);await sleep(2500);scanUI(false)}
   finally{faceRun=false}}
-let intr=ld('sz-intr',[]);
-function drawIntr(){const c=$('intrCard');if(!faceAvail()||!faceDesc){c.hidden=true;return}c.hidden=false;
-  $('intrL').replaceChildren(...(intr.length?intr.slice().reverse().map(t=>Object.assign(document.createElement('li'),{textContent:new Date(t).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})})):[Object.assign(document.createElement('li'),{className:'e',textContent:'Nenhuma tentativa.'})]))}
 async function faceVerify(){if(faceRun||!faceOn||!faceDesc||!faceAvail()||listening||busy||bgPaused)return;faceRun=true;lastFace=Date.now();
-  const first=!ld('sz-faceok',false);
-  try{await loadFace();await camOpen();if(first)scanUI(true,'Verificando…');const got=await grabFaces(first?3:2,first?6000:4000);camClose();
+  try{await loadFace();await camOpen();scanUI(true,'Verificando…');const got=await grabFaces(3,6000);camClose();
     if(!got.length){scanUI(false);return}
     const d=Math.min(...got.map(g=>dist(g,faceDesc)));
-    if(d<.5){if(first){sv('sz-faceok',true);scanUI(true,'Olá, chefe '+faceName,true);for(let i=0;i<10;i++)fireFrom((Math.random()*N)|0,4);const m='Olá, chefe '+faceName+'. Estou à disposição.';log(m,'ai');speak(m);await sleep(2600)}}
-    else if(d>.6||got.length>1){// outra pessoa
-      intr.push(Date.now());intr=intr.slice(-30);sv('sz-intr',intr);drawIntr();
-      scanUI(true,'Você não está cadastrado aqui');const was=voiceOn;voiceOn=true;speak('Você não está cadastrado aqui.');voiceOn=was;log('Acesso não reconhecido.','ai');await sleep(3000)}
+    if(d<.5){sv('sz-faceok',true);scanUI(true,'Olá, chefe '+faceName,true);for(let i=0;i<10;i++)fireFrom((Math.random()*N)|0,4);const m='Olá, chefe '+faceName+'. Estou à disposição.';log(m,'ai');speak(m);await sleep(2600)}
+    else{scanUI(true,'Rosto não reconhecido');await sleep(2200)}
     scanUI(false)}
   catch(e){camClose();scanUI(false)}finally{faceRun=false}}
-$('intrX').addEventListener('click',()=>{intr=[];sv('sz-intr',intr);drawIntr()});
 $('fe').addEventListener('click',faceEnroll);
-$('fx').addEventListener('click',()=>{faceDesc=null;try{localStorage.removeItem('sz-face')}catch(e){}faceCardUI();drawIntr()});
+$('fx').addEventListener('click',()=>{faceDesc=null;try{localStorage.removeItem('sz-face')}catch(e){}faceCardUI()});
 $('fc').addEventListener('click',()=>{if(!faceDesc)return faceEnroll();faceOn=!faceOn;sv('sz-faceon',faceOn);faceCardUI()});
 faceCardUI();
-if(faceAvail()&&faceOn&&faceDesc)setTimeout(faceVerify,1500);drawIntr();
-let hiddenAt=0;document.addEventListener('visibilitychange',()=>{if(document.hidden)hiddenAt=Date.now();else if(hiddenAt&&Date.now()-hiddenAt>2*60e3)setTimeout(faceVerify,800)});
+if(faceAvail()&&faceOn&&faceDesc&&!ld('sz-faceok',false))setTimeout(faceVerify,1500);
+// a câmera só abre uma vez depois do cadastro; não reabre ao voltar pro app
 /* ---------- atualização automática (app do Android) ---------- */
 let myBuild=0,updUrl='',updN=0;
 async function checkUpdate(manual){
@@ -662,6 +656,7 @@ $('updB').addEventListener('click',async()=>{if(!updUrl)return;$('updT').textCon
   catch(e){tryOpen(updUrl);$('upd').classList.remove('on')}finally{$('updB').hidden=false}});
 $('verB').addEventListener('click',()=>checkUpdate(true));
 setTimeout(()=>checkUpdate(false),4000);
+setTimeout(()=>{groqModels().catch(()=>{});anthModels().catch(()=>{})},800);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(()=>checkUpdate(false),3000)});
 let mr=null,mrT=0;
 async function whisper(){
