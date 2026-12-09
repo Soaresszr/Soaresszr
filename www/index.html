@@ -160,8 +160,12 @@ body.wake .mark i{background:var(--cy);box-shadow:0 0 16px var(--cy);animation:p
 <section class="pane" data-pane="ia">
   <div class="card">
     <label for="gk">Chave do Groq</label><input id="gk" type="password" placeholder="Cole aqui" autocomplete="off" spellcheck="false">
+    <select id="pv" hidden><option value="anthropic">Claude (sua chave)</option><option value="groq">Groq (sua chave)</option><option value="app">Claude do app (só no app da Claude)</option></select>
+    <label for="gm">Modelo do Groq</label><select id="gm"><option value="llama-3.3-70b-versatile">Llama 3.3 70B (equilibrado)</option><option value="openai/gpt-oss-120b">GPT-OSS 120B (mais inteligente)</option><option value="llama-3.1-8b-instant">Llama 3.1 8B (mais rápido, mais limite)</option></select>
+  </div>
+  <div class="card">
     <label for="ak">Chave do Claude</label><input id="ak" type="password" placeholder="Cole aqui" autocomplete="off" spellcheck="false">
-    <select id="pv" hidden><option value="anthropic">Claude (sua chave)</option><option value="groq">Groq (sua chave)</option><option value="app">Claude do app (só no app da Claude)</option></select><select id="gm" hidden><option value="llama-3.3-70b-versatile">Llama 3.3 70B (equilibrado)</option><option value="openai/gpt-oss-120b">GPT-OSS 120B (mais inteligente)</option><option value="llama-3.1-8b-instant">Llama 3.1 8B (mais rápido, mais limite)</option></select><select id="am" hidden><option value="claude-haiku-5-5">Claude Haiku 5.5 (rápido e barato)</option><option value="claude-sonnet-5-5">Claude Sonnet 5.5 (equilibrado)</option><option value="claude-opus-5-5">Claude Opus 5.5 (mais inteligente)</option></select>
+    <label for="am">Modelo do Claude</label><select id="am"><option value="claude-haiku-5-5">Claude Haiku 5.5 (rápido e barato)</option><option value="claude-sonnet-5-5">Claude Sonnet 5.5 (equilibrado)</option><option value="claude-opus-5-5">Claude Opus 5.5 (mais inteligente)</option></select>
   </div>
   <div class="btns"><button class="pri" id="gs" type="button">Salvar</button><button id="gd" type="button">Apagar chaves</button></div>
   <div id="brain" hidden></div><p id="appnote" hidden></p>
