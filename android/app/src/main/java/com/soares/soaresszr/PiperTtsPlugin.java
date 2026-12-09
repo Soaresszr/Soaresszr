@@ -30,7 +30,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Voz neural do Soaresszr (Piper "faber", pt-BR) rodando no próprio celular com sherpa-onnx.
+ * Voz neural do GOAT (Piper "faber", pt-BR) rodando no próprio celular com sherpa-onnx.
  * JS: Capacitor.Plugins.PiperTts.init() / speak({text, speed}) / stop()
  */
 @CapacitorPlugin(name = "PiperTts")

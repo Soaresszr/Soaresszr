@@ -1,4 +1,4 @@
-name: Gerar APK do Soaresszr
+name: Gerar APK do GOAT
 
 on:
   push:
@@ -45,13 +45,13 @@ jobs:
           exit 1
 
       - name: Renomear
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk Soaresszr.apk
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk GOAT.apk
 
       - name: Publicar para download
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ github.run_number }}
-          name: Soaresszr v${{ github.run_number }}
-          body: "Baixe o Soaresszr.apk no celular Android e instale."
-          files: Soaresszr.apk
+          name: GOAT v${{ github.run_number }}
+          body: "Baixe o GOAT.apk no celular Android e instale. Criado por Renato Soares."
+          files: GOAT.apk
           make_latest: true

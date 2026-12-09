@@ -1,7 +1,13 @@
 {
   "appId": "com.soares.soaresszr",
-  "appName": "Soaresszr",
+  "appName": "GOAT",
   "webDir": "www",
-  "android": { "backgroundColor": "#030407" },
-  "plugins": { "CapacitorHttp": { "enabled": true } }
+  "android": {
+    "backgroundColor": "#020b14"
+  },
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": true
+    }
+  }
 }

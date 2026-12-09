@@ -27,10 +27,7 @@
             android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" />
         </provider>
-        <service
-            android:name=".WakeService"
-            android:exported="false"
-            android:foregroundServiceType="microphone" />
+        <service android:name=".WakeService" android:exported="false" android:foregroundServiceType="microphone" />
     </application>
 
     <!-- Permissions -->

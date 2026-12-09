@@ -1,8 +1,10 @@
-# Soaresszr
+# GOAT
 
-Assistente pessoal no estilo Jarvis para Android, com núcleo neural animado e voz própria.
+Assistente pessoal no estilo Jarvis para Android. O assistente se chama **Soares**: um rosto de robô sobre um painel holográfico, com voz própria.
 
-**Baixar o app:** [Soaresszr.apk (última versão)](../../releases/latest/download/Soaresszr.apk)
+Criado e desenvolvido por **Renato Soares**.
+
+**Baixar o app:** [GOAT (última versão)](../../releases/latest/download/GOAT.apk)
 
 ## O que ele faz
 - **Voz:** ouve você pelo microfone e responde falando com uma voz neural própria (Piper "faber", pt-BR), que roda no celular sem internet.

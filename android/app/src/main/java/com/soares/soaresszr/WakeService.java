@@ -142,7 +142,7 @@ public class WakeService extends Service implements RecognitionListener {
         PendingIntent pi = PendingIntent.getActivity(this, 1, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification n = new NotificationCompat.Builder(this, CHANNEL)
                 .setSmallIcon(R.mipmap.ic_launcher)
-                .setContentTitle("Soaresszr")
+                .setContentTitle("GOAT")
                 .setContentText("Pois não, chefe? Toque para falar.")
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setCategory(NotificationCompat.CATEGORY_CALL)
@@ -156,8 +156,8 @@ public class WakeService extends Service implements RecognitionListener {
 
     private void createChannel() {
         if (Build.VERSION.SDK_INT >= 26) {
-            NotificationChannel c = new NotificationChannel(CHANNEL, "Soaresszr ouvindo", NotificationManager.IMPORTANCE_HIGH);
-            c.setDescription("Mostra quando o Soaresszr está ouvindo a palavra Soares");
+            NotificationChannel c = new NotificationChannel(CHANNEL, "GOAT ouvindo", NotificationManager.IMPORTANCE_HIGH);
+            c.setDescription("Mostra quando o GOAT está ouvindo a palavra Soares");
             c.setSound(null, null);
             NotificationManager nm = getSystemService(NotificationManager.class);
             if (nm != null) nm.createNotificationChannel(c);
@@ -171,7 +171,7 @@ public class WakeService extends Service implements RecognitionListener {
         PendingIntent ps = PendingIntent.getService(this, 2, stop, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         return new NotificationCompat.Builder(this, CHANNEL)
                 .setSmallIcon(R.mipmap.ic_launcher)
-                .setContentTitle("Soaresszr")
+                .setContentTitle("GOAT")
                 .setContentText(text)
                 .setOngoing(true)
                 .setSilent(true)
