@@ -304,8 +304,14 @@ function log(text,who){const d=document.createElement('div');d.className='m '+wh
 function speak(s){if(!voiceOn||!s)return;s=s.slice(0,1900);
   if(NATIVE){const T=NP.TextToSpeech,PT=NP.PiperTts;busy=1;if(!timerEnd&&!listening)$('st').textContent='Falando…';
     const sys=()=>T.stop().catch(()=>{}).then(()=>T.speak({text:s,lang:'pt-BR',rate:1.05,pitch:.95}));
-    const run=PT&&piperOk!==false?PT.speak({text:s.replace(/[*_#`]/g,''),speed:1.0}).catch(()=>{piperOk=false;return sys()}):sys();
-    run.catch(()=>{}).then(()=>{busy=0;if(!timerEnd&&!listening)$('st').textContent='Online'});return}
+    // limite de tempo: se a voz própria travar, para ela e usa a voz do celular
+    const lim=4000+s.length*110;
+    const piper=()=>Promise.race([PT.speak({text:s.replace(/[*_#`]/g,''),speed:1.0}),new Promise((_,rj)=>setTimeout(()=>rj(new Error('voz travou')),lim))])
+      .catch(e=>{try{PT.stop()}catch(x){}piperOk=false;return sys()});
+    const run=PT&&piperOk!==false?piper():sys();
+    const done=()=>{busy=0;if(!timerEnd&&!listening)$('st').textContent='Online'};
+    const guard=setTimeout(done,lim*2+3000);
+    run.catch(()=>{}).then(()=>{clearTimeout(guard);done()});return}
   if(tts){tts.speak(s,{voice:'glassy',language:'pt-BR'}).catch(()=>{});return}
   busy=1;try{const u=new SpeechSynthesisUtterance(s);u.lang='pt-BR';u.rate=1.05;u.pitch=.9;u.onstart=()=>{busy=1;if(!timerEnd)$('st').textContent='Falando…'};u.onend=()=>{busy=0;if(!timerEnd)$('st').textContent='Online'};speechSynthesis.cancel();speechSynthesis.speak(u);setTimeout(()=>{if(!speechSynthesis.speaking)busy=0},Math.max(3000,s.length*90))}catch(e){busy=0}}
 function stopSpeak(){if(NATIVE){try{NP.PiperTts&&NP.PiperTts.stop().catch(()=>{})}catch(e){}NP.TextToSpeech.stop().catch(()=>{});return}try{tts&&tts.stop()}catch(e){}try{speechSynthesis.cancel()}catch(e){}}
@@ -489,8 +495,8 @@ async function ask(v){
   const newsLink=isNews?'https://news.google.com/'+(newsTopic(v)?'search?q='+encodeURIComponent(newsTopic(v))+'&':'?')+GN:null;
   if(ctrl)ctrl.abort();ctrl=new AbortController();const my=ctrl;
   hist.push({role:'user',content:v});while(hist.length>16)hist.shift();saveH();
-  think(true);$('say').classList.remove('on');
-  const done=raw=>{const out=applyTags(raw)||'Feito, chefe.';if(convOn&&convActive&&canAutoListen())convPending=true;hist.push({role:'assistant',content:out});saveH();show(out);log(out,'ai');think(false);speak(out);newsCtx='';if(newsLink)action([{url:newsLink,label:'Ver no Google Notícias'}])};
+  think(true);$('say').classList.remove('on');const stuck=setTimeout(()=>{if(my===ctrl&&document.body.classList.contains('busy')){think(false);show('Demorou demais, chefe. Tenta de novo.',true)}},20000);
+  const done=raw=>{clearTimeout(stuck);const out=applyTags(raw)||'Feito, chefe.';if(convOn&&convActive&&canAutoListen())convPending=true;hist.push({role:'assistant',content:out});saveH();show(out);log(out,'ai');think(false);speak(out);newsCtx='';if(newsLink)action([{url:newsLink,label:'Ver no Google Notícias'}])};
   let lastMsg='';
   for(const b of order()){
     if(my!==ctrl)return;webLive=webOn&&b!=='app';
@@ -506,7 +512,7 @@ async function ask(v){
       if(b==='app'){if(e&&e.code==='not_granted')ai=null;lastMsg=e&&e.code==='rate_limited'?'Muitas perguntas seguidas, chefe. Me dá alguns segundos.':'';continue}
       const m=apiErr(e,b);if(m)lastMsg=m;}
   }
-  hist.pop();think(false);
+  clearTimeout(stuck);hist.pop();think(false);
   const fb=lastMsg||local(v);show(fb,true);log(fb,'ai');speak(fb);if(webOn)action([{url:gSearch(term),label:'Ver no Google'}])}
 function send(v){stopSpeak();log(v,'me');$('q').value='';cmdCount++;ask(v)}
 $('f').addEventListener('submit',e=>{e.preventDefault();const v=$('q').value.trim();if(v)send(v)});

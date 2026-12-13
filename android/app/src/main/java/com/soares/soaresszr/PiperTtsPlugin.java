@@ -135,7 +135,7 @@ public class PiperTtsPlugin extends Plugin {
                                         .setEncoding(AudioFormat.ENCODING_PCM_FLOAT)
                                         .setSampleRate(rate)
                                         .setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
-                                .setBufferSizeInBytes(rate * 4 * 30)
+                                .setBufferSizeInBytes(Math.max(AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_FLOAT) * 2, rate * 2))
                                 .setTransferMode(AudioTrack.MODE_STREAM)
                                 .build();
                         track = t;
@@ -145,8 +145,9 @@ public class PiperTtsPlugin extends Plugin {
                     written += smp.length;
                 }
                 if (t != null) {
-                    // espera terminar de tocar (ou ser interrompida)
-                    while (myGen == generation && t.getPlaybackHeadPosition() < written) Thread.sleep(30);
+                    // espera terminar de tocar (ou ser interrompida), com limite de tempo para nunca travar
+                    long deadline = System.currentTimeMillis() + (written * 1000L / rate) + 1500;
+                    while (myGen == generation && t.getPlaybackHeadPosition() < written && System.currentTimeMillis() < deadline) Thread.sleep(30);
                     Thread.sleep(60);
                 }
                 JSObject r = new JSObject();
