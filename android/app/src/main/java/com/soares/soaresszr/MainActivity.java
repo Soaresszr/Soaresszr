@@ -16,6 +16,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(WakeWordPlugin.class);
         registerPlugin(AtualizadorPlugin.class);
         registerPlugin(NotificacoesPlugin.class);
+        registerPlugin(ControlePlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         handleWake(getIntent());

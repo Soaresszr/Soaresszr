@@ -1,6 +1,9 @@
 package com.soares.soaresszr;
 
 import android.app.Notification;
+import android.app.RemoteInput;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
@@ -19,6 +22,10 @@ import org.json.JSONObject;
 public class NotificationService extends NotificationListenerService {
     static final String PREFS = "goat_notif";
     static final int MAX = 150;
+    // ações de "responder" das notificações recentes (só em memória)
+    static final Map<String, Notification.Action> respostas = new LinkedHashMap<String, Notification.Action>(64, .75f, true) {
+        @Override protected boolean removeEldestEntry(Map.Entry<String, Notification.Action> e) { return size() > 80; }
+    };
 
     @Override
     public void onNotificationPosted(StatusBarNotification sbn) {
@@ -42,6 +49,13 @@ public class NotificationService extends NotificationListenerService {
             o.put("title", cut(title, 120));
             o.put("text", cut(text, 400));
             o.put("cat", n.category == null ? "" : n.category);
+            o.put("id", sbn.getKey());
+            Notification.Action reply = null;
+            if (n.actions != null) for (Notification.Action a : n.actions) {
+                RemoteInput[] ri = a.getRemoteInputs();
+                if (ri != null && ri.length > 0) { reply = a; break; }
+            }
+            if (reply != null) { synchronized (respostas) { respostas.put(sbn.getKey(), reply); } o.put("resp", true); }
             synchronized (NotificationService.class) {
                 SharedPreferences sp = getSharedPreferences(PREFS, MODE_PRIVATE);
                 JSONArray arr = new JSONArray(sp.getString("items", "[]"));

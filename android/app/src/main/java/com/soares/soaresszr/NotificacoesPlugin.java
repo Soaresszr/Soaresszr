@@ -1,6 +1,9 @@
 package com.soares.soaresszr;
 
+import android.app.Notification;
+import android.app.RemoteInput;
 import android.content.Intent;
+import android.os.Bundle;
 import android.content.SharedPreferences;
 
 import androidx.core.app.NotificationManagerCompat;
@@ -69,6 +72,26 @@ public class NotificacoesPlugin extends Plugin {
             call.resolve(r);
         } catch (Exception e) {
             call.reject(e.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void responder(PluginCall call) {
+        String id = call.getString("id", "");
+        String texto = call.getString("texto", "");
+        Notification.Action a;
+        synchronized (NotificationService.respostas) { a = NotificationService.respostas.get(id); }
+        if (a == null) { call.reject("essa conversa não pode mais ser respondida por aqui"); return; }
+        try {
+            RemoteInput[] ris = a.getRemoteInputs();
+            Intent fill = new Intent();
+            Bundle b = new Bundle();
+            for (RemoteInput ri : ris) b.putCharSequence(ri.getResultKey(), texto);
+            RemoteInput.addResultsToIntent(ris, fill, b);
+            a.actionIntent.send(getContext(), 0, fill);
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("não consegui responder: " + e.getMessage());
         }
     }
 
