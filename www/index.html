@@ -161,10 +161,11 @@ body.wake .mark i{background:var(--cy);box-shadow:0 0 16px var(--cy);animation:p
 <section id="hello" aria-label="Resumo">
   <header><div><b id="hgTitle">Olá, chefe</b><span id="hgDate"></span></div><button type="button" id="hgX" aria-label="Fechar">✕</button></header>
   <div class="hg-grid">
-    <div class="hg-box" id="hgN"><h6><svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>Notificações</h6><ul></ul></div>
-    <div class="hg-box" id="hgL"><h6><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Hoje</h6><ul></ul></div>
-    <div class="hg-box" id="hgT" hidden><h6><svg viewBox="0 0 24 24"><path d="M7 18a4 4 0 0 1-.6-7.95A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9z"/></svg>Tempo</h6><ul></ul></div>
+    <div class="hg-box" id="hgT" hidden><h6><svg viewBox="0 0 24 24"><path d="M7 18a4 4 0 0 1-.6-7.95A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9z"/></svg>Clima</h6><ul></ul></div>
+    <div class="hg-box" id="hgN"><h6><svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>Mensagens</h6><ul></ul></div>
+    <div class="hg-box" id="hgL"><h6><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Agenda</h6><ul></ul></div>
     <div class="hg-box" id="hgW"><h6><svg viewBox="0 0 24 24"><path d="M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M8 9h5M8 13h5"/></svg>Notícias</h6><ul></ul></div>
+    <div class="hg-box" id="hgG" hidden><h6><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Localização</h6><ul></ul></div>
   </div>
   <div class="hg-act"><button type="button" id="hgSpeak">Ouvir resumo</button></div>
 </section>
@@ -198,10 +199,21 @@ body.wake .mark i{background:var(--cy);box-shadow:0 0 16px var(--cy);animation:p
   <div class="card"><h5>Conversa</h5>
     <button type="button" id="vz2" class="tog" aria-pressed="true">Responder falando</button>
     <button type="button" id="cv2" class="tog" aria-pressed="true">Modo conversa</button>
-    <p class="note">No modo conversa ele volta a te ouvir depois de cada resposta e puxa assunto. Diga “tchau” ou “só isso” para encerrar.</p>
+    <p class="note">No modo conversa ele volta a te ouvir depois de cada resposta sem puxar assunto. Diga “tchau” ou “só isso” para encerrar.</p>
+  </div>
+  <div class="card"><h5>Abertura do app</h5>
+    <button type="button" id="hg2" class="tog" aria-pressed="true">Painel de resumo ao abrir</button>
+    <label for="abM">Falar o resumo ao abrir</label><select id="abM"><option value="dia">Uma vez por dia</option><option value="periodo">Manhã, tarde e noite</option><option value="sempre">Toda vez que abrir</option><option value="nunca">Nunca</option></select>
+    <p class="note">Ele fala sempre nesta ordem e só o que estiver ligado. Nada além disso.</p>
+    <button type="button" class="tog ab" data-ab="hora" aria-pressed="true">1. Hora e data</button>
+    <button type="button" class="tog ab" data-ab="clima" aria-pressed="true">2. Clima</button>
+    <button type="button" class="tog ab" data-ab="msg" aria-pressed="true">3. Mensagens importantes</button>
+    <button type="button" class="tog ab" data-ab="agenda" aria-pressed="true">4. Agenda de hoje</button>
+    <button type="button" class="tog ab" data-ab="noticias" aria-pressed="true">5. Notícias</button>
+    <button type="button" class="tog ab" data-ab="local" aria-pressed="false">6. Onde você está</button>
   </div>
   <div class="card"><h5>Rotinas por voz</h5>
-    <ul class="meml rot"><li><b>“Soares, bom dia”</b> resumo do dia, tempo e notícias</li><li><b>“Modo trabalho”</b> não perturbe e volume baixo</li><li><b>“Modo dormir”</b> não perturbe, lanterna apagada</li><li><b>“Modo normal”</b> tudo volta ao normal</li></ul>
+    <ul class="meml rot"><li><b>“Soares, bom dia”</b> o resumo da abertura</li><li><b>“Onde eu estou?”</b> seu endereço pelo GPS</li><li><b>“Manda minha localização”</b> envia o link pra quem você escolher</li><li><b>“Modo trabalho”</b> não perturbe e volume baixo</li><li><b>“Modo dormir”</b> não perturbe, lanterna apagada</li><li><b>“Modo normal”</b> tudo volta ao normal</li></ul>
   </div>
 </section>
 <section class="pane" data-pane="ia">
@@ -227,10 +239,12 @@ body.wake .mark i{background:var(--cy);box-shadow:0 0 16px var(--cy);animation:p
 <section class="pane" data-pane="cel">
   <div class="card" id="ntCard" hidden><h5>Notificações do celular</h5>
     <button type="button" id="nt2" class="tog" aria-pressed="false">Ler minhas notificações</button>
-    <button type="button" id="hg2" class="tog" aria-pressed="true">Painel de resumo ao abrir</button>
   </div>
-  <div class="card"><h5>Notícias</h5>
-    <button type="button" id="nw2" class="tog" aria-pressed="true">Resumo das notícias ao abrir</button>
+  <div class="card"><h5>Localização (GPS)</h5>
+    <button type="button" id="gps2" class="tog" aria-pressed="true">Localização em tempo real</button>
+    <p class="note" id="gpsT">Procurando sinal de GPS…</p>
+    <div class="btns"><button class="pri" id="gpsS" type="button">Enviar localização</button><button id="gpsM" type="button">Ver no mapa</button></div>
+    <p class="note">Ao vivo enquanto o app está aberto. Só vai pra IA quando você pergunta algo de perto de você.</p>
   </div>
 </section>
 <section class="pane" data-pane="seg">
@@ -585,15 +599,17 @@ async function ask(v,extraCtx,briefing){
   $('act').classList.remove('on');hideHello();
   if(!extraCtx&&!briefing){const q0=norm(v);let m0;
     if(m0=q0.match(replyRe)&&v.match(/^(?:responde|responda|responder|manda resposta|da uma resposta)\s+(?:pr[ao]|para|pra|a|o)?\s*(.+?)\s*(?:,|:)?\s+(?:que|dizendo|falando|com)\s+(.+)$/i))return say(await doReply(m0[1],m0[2]));
+    const gi=await geoIntent(v);if(gi)return say(gi);
     const pc=await phoneIntent(v);if(pc)return say(pc);
     if(weatherRe.test(q0))return weatherAnswer(v);
     if(photoRe.test(q0)&&NATIVE){photoAsk=v;$('photoIn').value='';$('photoIn').click();return}
-    if(/^(bom dia|boa tarde)( soares)?$|^soares,? bom dia|^modo manha/.test(q0))return ask('Bom dia, Soares. Me dá um resumo rápido: o tempo, minhas notificações importantes, o que tenho hoje e as principais notícias.',null,true);
+    if(/^(bom dia|boa tarde|boa noite)( soares)?$|^soares,? (bom dia|boa tarde|boa noite)$|^modo manha|^(me da |faz )?(o )?resumo( do dia)?$/.test(q0))return speakBrief();
     if(notifRe.test(q0))return notifAnswer(v)}
   if(convActive&&/^(tchau|ate mais|ate logo|pode parar|para de ouvir|so isso|era so isso|obrigado,? (era )?so isso|encerrar( conversa)?|chega|valeu,? so isso)\b/.test(norm(v))){convActive=false;convPending=false;return say('Beleza, chefe. Qualquer coisa é só me chamar.')}
   const o=openIntent(v);if(o){const ok=tryOpen(o.url);if(!ok)action([{url:o.url,label:o.label}]);return say(ok?o.say:o.say+' Toque no botão pra abrir.')}
   const d=devIntent(v);if(d)return say(d);
-  webOn=isSearch(v);const term=webOn?searchTerm(v):'';
+  webOn=isSearch(v);let term=webOn?searchTerm(v):'';
+  if(nearRe.test(norm(v))&&(gpsOn||geoFix)){try{const f=await withTimeout(getFix(120e3),5000);if(f){const a=await withTimeout(revGeo(f),3500).catch(()=>geoAddr);extraCtx=(extraCtx||'')+'LOCALIZAÇÃO ATUAL DO CHEFE (GPS): '+(addrText(a)||'endereço desconhecido')+' (coordenadas '+f.lat.toFixed(5)+', '+f.lon.toFixed(5)+'). ';if(webOn&&a&&a.cidade&&!norm(term).includes(norm(a.cidade)))term=term.replace(/\b(perto de mim|perto daqui|aqui perto|por aqui|aqui)\b/gi,'').trim()+' '+[a.bairro,a.cidade].filter(Boolean).join(' ')}}catch(e){}}
   if(briefing){try{const w=await withTimeout(getWeather(),5000);if(w)extraCtx=(extraCtx||'')+'TEMPO AGORA: '+weatherText(w)+' '}catch(e){}}
   if(briefing&&NT){const since=Math.max(ld('sz-ntread',0),Date.now()-12*36e5);const ns=(await getNotifs(since)).filter(n=>n.sc>0).sort((a,b)=>b.sc-a.sc).slice(0,12);if(ns.length){extraCtx='NOTIFICAÇÕES IMPORTANTES DO CELULAR: '+ns.map(notifLine).join(' | ')+'. ';sv('sz-ntread',Date.now())}}
   expertMode=detectExpert(v);if(expertMode&&!exOn[expertMode])expertMode=null;newsCtx='';const isNews=newsRe.test(norm(v));
@@ -699,29 +715,23 @@ bgUI();
 /* ---------- modo conversa ---------- */
 let convOn=ld('sz-conv',true)!==false,convActive=false,convPending=false,convMiss=0,newsOn=ld('sz-newsopen',true)!==false;
 const canAutoListen=()=>NATIVE||(!!SR&&typeof claude==='undefined');
-function togUI(){$('cv2').setAttribute('aria-pressed',convOn);$('nw2').setAttribute('aria-pressed',newsOn);document.querySelectorAll('#cfg .ex').forEach(b=>b.setAttribute('aria-pressed',!!exOn[b.dataset.ex]))}
+function togUI(){$('cv2').setAttribute('aria-pressed',convOn);document.querySelectorAll('#cfg .ex').forEach(b=>b.setAttribute('aria-pressed',!!exOn[b.dataset.ex]))}
 $('cv2').addEventListener('click',()=>{convOn=!convOn;sv('sz-conv',convOn);if(!convOn){convActive=false;convPending=false}togUI()});
-$('nw2').addEventListener('click',()=>{newsOn=!newsOn;sv('sz-newsopen',newsOn);togUI()});
 document.querySelectorAll('#cfg .ex').forEach(b=>b.addEventListener('click',()=>{exOn[b.dataset.ex]=!exOn[b.dataset.ex];sv('sz-expert',exOn);togUI()}));
 togUI();
 // quem fala por voz entra no modo conversa
 function startConv(){if(convOn&&canAutoListen()){convActive=true;convMiss=0}}
 // depois que ele termina de falar, volta a ouvir sozinho
 setInterval(()=>{if(!convPending||busy||listening||faceRun)return;convPending=false;setTimeout(()=>{if(busy||listening)return;if(NATIVE)nativeMic();else $('mic').click()},350)},300);
-/* ---------- resumo das notícias ao abrir (1x por dia) ---------- */
-function newsBriefing(){if(!newsOn||!NATIVE||!order().length)return;const today=new Date().toDateString(),h=new Date().getHours();if(h<5||ld('sz-newsday','')===today)return;
-  sv('sz-newsday',today);const g=h<12?'Bom dia':h<18?'Boa tarde':'Boa noite';const wait=()=>new Promise(r=>{const k=setInterval(()=>{if(!busy&&!listening&&!faceRun){clearInterval(k);r()}},400)});
-  wait().then(()=>ask(g+', Soares. Me dá um resumo rápido: minhas notificações importantes, o que tenho hoje e as principais notícias.',null,true))}
-setTimeout(newsBriefing,7000);
 /* ---------- notificações do celular ---------- */
 const NT=NATIVE?NP.Notificacoes:null;let ntOn=false,hgOn=ld('sz-hello',true)!==false;
 const IMPORTANT=/whatsapp|telegram|discord|instagram|messenger|mensagens|messages|gmail|outlook|e-?mail|nubank|ita[uú]|bradesco|caixa|santander|inter\b|picpay|mercado pago|c6|banco|agenda|calendar|teams|slack|linkedin|signal|sms|telefone|phone/i;
 const PROMO=/oferta|promo|desconto|cupom|frete gr[aá]tis|% ?off|liquida|aproveite|imperd[ií]vel|últimas unidades|ganhe|sorteio|black friday|novidade(s)? pra voc/i;
 function ntScore(n){let sc=0;if(IMPORTANT.test(n.app+' '+n.pkg))sc+=3;if(n.cat==='msg'||n.cat==='email'||n.cat==='call'||n.cat==='event'||n.cat==='reminder')sc+=2;if(PROMO.test(n.title+' '+n.text))sc-=4;if(/google play|atualiza|backup|sincroniz|download|bateria|carregando|tempo de tela/i.test(n.app+' '+n.title+' '+n.text))sc-=2;return sc}
 async function getNotifs(sinceMs){if(!NT)return[];try{const r=await NT.listar({desde:sinceMs||0});ntOn=!!r.ativo;return(r.itens||[]).map(n=>Object.assign(n,{sc:ntScore(n)}))}catch(e){return[]}}
-async function ntUI(){const c=$('ntCard');if(!NT){c.hidden=true;return}c.hidden=false;try{ntOn=!!(await NT.status()).ativo}catch(e){}$('nt2').setAttribute('aria-pressed',ntOn);$('hg2').setAttribute('aria-pressed',hgOn)}
+async function ntUI(){const c=$('ntCard');if(!NT){c.hidden=true;return}c.hidden=false;try{ntOn=!!(await NT.status()).ativo}catch(e){}$('nt2').setAttribute('aria-pressed',ntOn);}
 $('nt2').addEventListener('click',async()=>{if(!NT)return;if(ntOn){show('Pra desligar, desative o GOAT em Acesso a notificações.',true)}const m='Ative o GOAT na lista de acesso a notificações e volte pro app.';if(!ntOn){show(m,true);speak(m)}setTimeout(()=>NT.abrirConfig().catch(()=>{}),ntOn?1500:2200)});
-$('hg2').addEventListener('click',()=>{hgOn=!hgOn;sv('sz-hello',hgOn);ntUI()});
+$('hg2').addEventListener('click',()=>{hgOn=!hgOn;sv('sz-hello',hgOn);abUI()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)ntUI()});
 ntUI();
 const notifRe=/(notifica|o que chegou|chegou alguma|mensage(m|ns) nova|tem mensagem|alguem me mandou|quem me mandou|me mandaram|e-?mails? novo|novos e-?mails|o que eu perdi|perdi alguma)/;
@@ -735,28 +745,101 @@ async function notifAnswer(v){
   if(!order().length){const top=list.slice(0,5);return say('Você tem '+list.length+' notificações. As principais: '+top.map(notifLine).join('. ')+'.')}
   const ctx='NOTIFICAÇÕES RECEBIDAS NO CELULAR DO CHEFE (desde '+new Date(since).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})+'): '+list.map(n=>'['+new Date(n.t).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+'] '+notifLine(n)).join(' | ')+'. Conte só as mais importantes, no máximo 5, começando pelas mensagens de pessoas, e-mails e avisos de banco ou compromissos. Diga quem mandou, em qual app e o essencial do conteúdo, de forma natural. Ignore propaganda, promoções e avisos do sistema. Se não houver nada importante, diga isso.';
   return ask(v,ctx)}
+/* ---------- GPS: localização em tempo real ---------- */
+let gpsOn=ld('sz-gps',true)!==false,geoFix=ld('sz-geofix',null),geoAddr=ld('sz-geoaddr',null),geoW=null,geoErr='',revT=0,revAt=null,revP=null,lastGreet=0;
+function geoDist(a,b){const r=Math.PI/180,dl=(b.lat-a.lat)*r,dn=(b.lon-a.lon)*r,x=Math.sin(dl/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dn/2)**2;return 12742e3*Math.asin(Math.sqrt(x))}
+function revGeo(f){if(!f)return Promise.resolve(geoAddr);
+  if(geoAddr&&revAt&&geoDist(revAt,f)<60)return Promise.resolve(geoAddr);
+  if(revP)return revP;if(geoAddr&&Date.now()-revT<20e3)return Promise.resolve(geoAddr);revT=Date.now();
+  revP=(async()=>{try{const j=await (await withTimeout(fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&addressdetails=1&accept-language=pt-BR&lat='+f.lat+'&lon='+f.lon),6000)).json();const a=j.address||{};
+      geoAddr={rua:[a.road||a.pedestrian||a.footway||'',a.house_number||''].filter(Boolean).join(', '),bairro:a.suburb||a.neighbourhood||a.quarter||a.city_district||'',cidade:a.city||a.town||a.village||a.municipality||'',uf:((a['ISO3166-2-lvl4']||'').split('-')[1])||''}}
+    catch(e){try{const j=await (await withTimeout(fetch('https://api.bigdatacloud.net/data/reverse-geocode-client?localityLanguage=pt&latitude='+f.lat+'&longitude='+f.lon),6000)).json();
+        geoAddr={rua:'',bairro:j.locality&&j.locality!==j.city?j.locality:'',cidade:j.city||j.locality||'',uf:((j.principalSubdivisionCode||'').split('-')[1])||''}}catch(e2){logErr('gps',e2);return geoAddr}}
+    revAt={lat:f.lat,lon:f.lon};sv('sz-geoaddr',geoAddr);gpsUI();return geoAddr})().finally(()=>{revP=null});return revP}
+function addrText(a,short){if(!a)return'';return short?[a.bairro,a.cidade].filter(Boolean).join(', '):[a.rua,a.bairro,[a.cidade,a.uf].filter(Boolean).join(' - ')].filter(Boolean).join(', ')}
+function onFix(p){const c=p.coords,f={lat:+c.latitude.toFixed(6),lon:+c.longitude.toFixed(6),acc:Math.round(c.accuracy||0),vel:c.speed!=null&&c.speed>0?Math.round(c.speed*3.6):0,t:Date.now()};
+  geoFix=f;geoErr='';sv('sz-geofix',f);sv('sz-geo',{lat:+f.lat.toFixed(3),lon:+f.lon.toFixed(3),t:f.t});revGeo(f);gpsUI()}
+function onGeoErr(e){geoErr=e&&e.code===1?'Sem permissão de localização. Libere em Configurações do Android > Apps > GOAT > Permissões > Localização > Permitir durante o uso.':'Sem sinal de GPS agora.';gpsUI()}
+function gpsStart(){if(!gpsOn||geoW!=null||document.hidden||!navigator.geolocation)return;try{geoW=navigator.geolocation.watchPosition(onFix,onGeoErr,{enableHighAccuracy:true,maximumAge:5000,timeout:30000})}catch(e){logErr('gps',e)}}
+function gpsStop(){if(geoW!=null){try{navigator.geolocation.clearWatch(geoW)}catch(e){}geoW=null}}
+function getFix(maxAge){if(geoFix&&Date.now()-geoFix.t<(maxAge||60e3))return Promise.resolve(geoFix);
+  return new Promise(res=>{if(!navigator.geolocation)return res(geoFix);navigator.geolocation.getCurrentPosition(p=>{onFix(p);res(geoFix)},e=>{onGeoErr(e);res(geoFix&&Date.now()-geoFix.t<30*60e3?geoFix:null)},{enableHighAccuracy:true,timeout:12000,maximumAge:5000})})}
+function agoTxt(t){const x=(Date.now()-t)/1000;return x<30?'agora':x<90?'há 1 min':x<3600?'há '+Math.round(x/60)+' min':'há '+Math.round(x/3600)+' h'}
+function gpsUI(){$('gps2').setAttribute('aria-pressed',gpsOn);
+  $('gpsT').textContent=!gpsOn?'Desligada. O clima usa a última posição salva.':geoErr&&(!geoFix||Date.now()-geoFix.t>60e3)?geoErr:geoFix?(addrText(geoAddr)||geoFix.lat.toFixed(5)+', '+geoFix.lon.toFixed(5))+' · precisão '+geoFix.acc+' m'+(geoFix.vel>3?' · '+geoFix.vel+' km/h':'')+' · '+agoTxt(geoFix.t):'Procurando sinal de GPS…'}
+const mapLink=f=>'https://maps.google.com/?q='+f.lat+','+f.lon;
+async function shareLoc(){think(true,'Pegando sua localização…');const f=await getFix(30e3);if(!f){think(false);return geoErr||'Não consegui pegar sua localização. Confere se o GPS está ligado.'}
+  const a=await withTimeout(revGeo(f),4000).catch(()=>geoAddr);think(false);
+  const txt='Minha localização agora'+(a&&addrText(a)?' ('+addrText(a)+')':'')+': '+mapLink(f);
+  try{if(NATIVE&&NP.Share){await NP.Share.share({title:'Minha localização',text:txt,dialogTitle:'Enviar minha localização'});return 'Pronto, chefe.'}
+    if(navigator.share){await navigator.share({title:'Minha localização',text:txt});return 'Pronto, chefe.'}}
+  catch(e){if(/cancel/i.test(String(e&&e.message||e)))return 'Tudo bem, não mandei.';logErr('share',e)}
+  try{await navigator.clipboard.writeText(txt);return 'Copiei o link da sua localização. É só colar na conversa.'}catch(e){return txt}}
+function liveShare(){const f=geoFix;tryOpen(f?'https://www.google.com/maps/@'+f.lat+','+f.lon+',17z':'https://www.google.com/maps');
+  return 'Abri o Google Maps. Pra mandar em tempo real, toque na sua foto, depois em Compartilhamento de local, e escolha a pessoa e por quanto tempo.'}
+const nearRe=/\b(perto|proxim[oa]s?|aqui|onde estou|minha regiao|meu bairro|minha cidade|como chego|como chegar|rota|distancia|quanto tempo (ate|pra chegar|de carro)|quantos km)\b/;
+async function geoIntent(raw){const q=norm(raw).replace(/[.!?]/g,'').replace(/^soares,?\s*/,'');
+  if(/(manda|mande|mandar|envia|envie|enviar|compartilha|compartilhe|compartilhar|passa|passar)( a)? (minha )?localizacao/.test(q))return /tempo real|ao vivo/.test(q)?liveShare():await shareLoc();
+  if(/^(onde (eu )?(estou|to|tou)( agora)?|(qual|me (diz|fala))( e)?( a)? minha localizacao( atual)?|minha localizacao( atual)?|qual( e)?( o)? meu endereco( atual)?|em que (rua|bairro|cidade) (eu )?(estou|to))$/.test(q)){
+    think(true,'Vendo onde você está…');const f=await getFix(60e3);if(!f){think(false);return geoErr||'Não consegui sua localização agora.'}
+    const a=await withTimeout(revGeo(f),5000).catch(()=>geoAddr);think(false);
+    return a&&(a.rua||a.cidade)?'Você está em '+addrText(a)+'. Precisão de uns '+f.acc+' metros.':'Você está nas coordenadas '+f.lat.toFixed(5)+', '+f.lon.toFixed(5)+'.'}
+  return null}
+$('gps2').addEventListener('click',()=>{gpsOn=!gpsOn;sv('sz-gps',gpsOn);if(gpsOn)gpsStart();else gpsStop();gpsUI()});
+$('gpsS').addEventListener('click',async()=>{const m=await shareLoc();if(!/^Pronto/.test(m))show(m,true)});
+$('gpsM').addEventListener('click',async()=>{const f=await getFix(60e3);if(!f)return show(geoErr||'Sem localização ainda.',true);tryOpen(NATIVE?'geo:'+f.lat+','+f.lon+'?q='+f.lat+','+f.lon+'(Você)':mapLink(f))});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)gpsStop();else gpsStart()});
+setInterval(()=>{if(gpsOn&&geoFix&&$('cfg').classList.contains('open'))gpsUI()},15000);
+gpsUI();setTimeout(gpsStart,1800);
+/* ---------- abertura organizada: sempre a mesma ordem ---------- */
+let abOn=Object.assign({hora:true,clima:true,msg:true,agenda:true,noticias:true,local:false},ld('sz-abitens',{})),abMode=ld('sz-abmode',ld('sz-newsopen',true)===false?'nunca':'dia'),briefCache=null;
+function abUI(){$('hg2').setAttribute('aria-pressed',hgOn);$('abM').value=abMode;document.querySelectorAll('#cfg .ab').forEach(b=>b.setAttribute('aria-pressed',!!abOn[b.dataset.ab]))}
+document.querySelectorAll('#cfg .ab').forEach(b=>b.addEventListener('click',()=>{abOn[b.dataset.ab]=!abOn[b.dataset.ab];sv('sz-abitens',abOn);briefCache=null;abUI()}));
+$('abM').addEventListener('change',()=>{abMode=$('abM').value;sv('sz-abmode',abMode)});
+function hhmm(t){return new Date(t).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}
+function agendaHoje(){const end=new Date();end.setHours(23,59,59,999);return[...sched.filter(x=>x.t>=Date.now()&&x.t<=end.getTime()).slice(0,4).map(x=>({hr:hhmm(x.t),t:x.t,txt:x.txt})),...(timerEnd?[{hr:'Timer',txt:'rodando'}]:[])]}
+async function gatherBrief(){if(briefCache&&Date.now()-briefCache.t<90e3)return briefCache;const b={t:Date.now(),ns:[],ntOn:false};const j=[];
+  if(abOn.clima)j.push(withTimeout(getWeather(),6000).then(w=>{b.w=w}).catch(()=>{}));
+  if(abOn.noticias)j.push(withTimeout(fetchNews(''),5000).then(n=>{b.news=n.slice(0,3)}).catch(()=>{}));
+  if(abOn.msg&&NT)j.push((async()=>{const since=Math.max(ld('sz-ntread',0),Date.now()-12*36e5);b.ns=(await getNotifs(since)).filter(n=>n.sc>0).sort((x,y)=>y.sc-x.sc||y.t-x.t);b.ntOn=ntOn})());
+  if(abOn.local&&gpsOn)j.push(withTimeout(getFix(5*60e3).then(f=>f&&revGeo(f)),7000).then(a=>{b.addr=a}).catch(()=>{}));
+  await Promise.all(j);briefCache=b;return b}
+function horaFala(d){const h=d.getHours(),m=d.getMinutes();return(h===1?'1 hora':h+' horas')+(m?' e '+m+(m===1?' minuto':' minutos'):'')}
+function briefText(b){const d=new Date(),h=d.getHours(),p=[];
+  if(Date.now()-lastGreet>30e3)p.push((h<12?'Bom dia':h<18?'Boa tarde':'Boa noite')+', chefe '+faceName+'.');
+  if(abOn.hora)p.push('São '+horaFala(d)+', '+d.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'})+'.');
+  if(abOn.clima&&b.w){const onde=b.w.nome||(geoAddr&&geoAddr.cidade)||'';p.push((onde?'Em '+onde+', ':'Agora ')+'faz '+b.w.agora+' graus, '+b.w.desc+'. Máxima de '+b.w.hoje.max+', com '+b.w.hoje.chuva+'% de chance de chuva.')}
+  if(abOn.msg&&NT&&b.ntOn){const n=b.ns.length;p.push(!n?'Nenhuma mensagem importante.':(n===1?'Uma mensagem importante. ':n+' mensagens importantes. ')+b.ns.slice(0,3).map(x=>x.app+(x.title?', '+x.title:'')+': '+x.text.slice(0,90).replace(/[.!?]+$/,'')).join('. ')+'.')}
+  if(abOn.agenda){const a=agendaHoje().filter(x=>x.t);p.push(a.length?'Agenda de hoje: '+a.map(x=>'às '+horaFala(new Date(x.t))+', '+x.txt).join('; ')+'.':'Nada na agenda hoje.')}
+  if(abOn.noticias&&b.news&&b.news.length)p.push('Notícias: '+b.news.map(x=>x.title.replace(/[.!?]+$/,'')).join('. ')+'.');
+  if(abOn.local&&b.addr&&addrText(b.addr,true))p.push('Você está em '+addrText(b.addr,true)+'.');
+  return p.join(' ')}
+async function speakBrief(){think(true,'Preparando o resumo…');let b;try{b=await gatherBrief()}catch(e){b={ns:[]}}think(false);
+  if(b.ns&&b.ns.length)sv('sz-ntread',Date.now());briefCache=null;say(briefText(b))}
+function autoBrief(){if(abMode==='nunca'||!NATIVE)return;const d=new Date(),h=d.getHours(),per=h<12?'m':h<18?'t':'n';
+  const key=abMode==='dia'?d.toDateString():abMode==='periodo'?d.toDateString()+per:'';if(key&&ld('sz-abday','')===key)return;if(key)sv('sz-abday',key);
+  const k=setInterval(()=>{if(busy||listening||faceRun||document.hidden||!$('lock').hidden)return;clearInterval(k);speakBrief()},500)}
+abUI();setTimeout(autoBrief,2600);
 /* ---------- painel de resumo ao abrir ---------- */
 function hgFill(box,items,empty){const ul=document.querySelector(box).querySelector('ul');ul.replaceChildren(...(items.length?items.map(([b,t])=>{const li=document.createElement('li');const x=document.createElement('b');x.textContent=b;const y=document.createElement('span');y.textContent=t?' '+t:'';li.append(x,y);return li}):[Object.assign(document.createElement('li'),{className:'e',textContent:empty})]))}
 let hgNews=[];
 async function showHello(){if(!hgOn)return;const h=new Date().getHours();
   $('hgTitle').textContent=(h<12?'Bom dia':h<18?'Boa tarde':'Boa noite')+', chefe '+faceName;
-  $('hgDate').textContent=new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});
-  // notificações
-  if(NT){const since=Math.max(ld('sz-ntread',0),Date.now()-12*36e5);const ns=(await getNotifs(since)).filter(n=>n.sc>0).sort((a,b)=>b.sc-a.sc||b.t-a.t);
-    $('hgN').hidden=false;if(!ntOn)hgFill('#hgN',[['Desligado','Ative em Configurações > Geral']],'');else hgFill('#hgN',ns.slice(0,3).map(n=>[n.app+':',(n.title?n.title+' — ':'')+n.text.slice(0,70)]),'Nada importante por enquanto')}else $('hgN').hidden=true;
-  // lembretes de hoje
-  const end=new Date();end.setHours(23,59,59,999);const today=sched.filter(x=>x.t>=Date.now()&&x.t<=end.getTime());
-  hgFill('#hgL',[...today.slice(0,3).map(x=>[new Date(x.t).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}),x.txt]),...(timerEnd?[['Timer',' rodando']]:[])],rems.length?'Anotações: '+rems.slice(0,2).join(', '):'Nada marcado pra hoje');
-  // tempo
-  getWeather().then(w=>{if(!w)return;$('hgT').hidden=false;hgFill('#hgT',[[w.agora+'°',w.desc],['Hoje',w.hoje.min+'° a '+w.hoje.max+'°, chuva '+w.hoje.chuva+'%']],'')}).catch(()=>{});
-  // notícias
-  $('hgW').hidden=false;hgFill('#hgW',[],'Carregando…');try{hgNews=(await withTimeout(fetchNews(''),4000)).slice(0,3);hgFill('#hgW',hgNews.map(n=>[n.src+':',n.title]),'Sem notícias agora')}catch(e){$('hgW').hidden=true}
-  $('hello').classList.add('on')}
+  $('hgDate').textContent=new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'})+(abOn.hora?' · '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'');
+  ['hgT','hgN','hgL','hgW','hgG'].forEach(k=>$(k).hidden=true);
+  if(abOn.agenda){$('hgL').hidden=false;hgFill('#hgL',agendaHoje().map(x=>[x.hr,x.txt]),rems.length?'Anotações: '+rems.slice(0,2).join(', '):'Nada marcado pra hoje')}
+  if(abOn.noticias){$('hgW').hidden=false;hgFill('#hgW',[],'Carregando…')}
+  $('hello').classList.add('on');
+  const b=await gatherBrief();
+  if(abOn.clima&&b.w){$('hgT').hidden=false;hgFill('#hgT',[[b.w.agora+'°',b.w.desc],['Hoje',b.w.hoje.min+'° a '+b.w.hoje.max+'°, chuva '+b.w.hoje.chuva+'%']],'')}
+  if(abOn.msg&&NT){$('hgN').hidden=false;if(!b.ntOn)hgFill('#hgN',[['Desligado','Ative em Configurações > Celular']],'');else hgFill('#hgN',b.ns.slice(0,3).map(n=>[n.app+':',(n.title?n.title+' — ':'')+n.text.slice(0,70)]),'Nada importante por enquanto')}
+  if(abOn.noticias){hgNews=b.news||[];if(hgNews.length)hgFill('#hgW',hgNews.map(n=>[n.src+':',n.title]),'');else $('hgW').hidden=true}
+  if(abOn.local&&b.addr){$('hgG').hidden=false;hgFill('#hgG',[[addrText(b.addr,true),b.addr.rua||'']],'')}}
 function hideHello(){$('hello').classList.remove('on')}
 $('hgX').addEventListener('click',hideHello);
-$('hgSpeak').addEventListener('click',()=>{hideHello();const h=new Date().getHours();ask((h<12?'Bom dia':h<18?'Boa tarde':'Boa noite')+', Soares. Me dá um resumo rápido: minhas notificações importantes, o que tenho hoje e as principais notícias.',null,true)});
+$('hgSpeak').addEventListener('click',()=>speakBrief());
 setTimeout(showHello,1200);
-let helloHidden=0;document.addEventListener('visibilitychange',()=>{if(document.hidden)helloHidden=Date.now();else if(helloHidden&&Date.now()-helloHidden>10*60e3)showHello()});
+let helloHidden=0;document.addEventListener('visibilitychange',()=>{if(document.hidden)helloHidden=Date.now();else if(helloHidden&&Date.now()-helloHidden>10*60e3){briefCache=null;showHello();autoBrief()}});
 document.querySelector('.mark').style.pointerEvents='auto';document.querySelector('.mark').style.cursor='pointer';document.querySelector('.mark').addEventListener('click',()=>$('hello').classList.contains('on')?hideHello():showHello());
 /* ---------- registro de erros: tela ---------- */
 function drawErrs(){const ul=$('errL');ul.replaceChildren(...(errs.length?errs.slice(-12).reverse().map(x=>Object.assign(document.createElement('li'),{textContent:new Date(x.t).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})+' · '+x.onde+': '+x.msg})):[Object.assign(document.createElement('li'),{className:'e',textContent:'Nenhum erro registrado.'})]))}
@@ -898,7 +981,7 @@ async function faceVerify(){if(faceRun||!faceOn||!faceDesc||!faceAvail()||listen
   try{await loadFace();await camOpen();scanUI(true,'Verificando…');const got=await grabFaces(3,6000);camClose();
     if(!got.length){scanUI(false);return}
     const d=Math.min(...got.map(g=>dist(g,faceDesc)));
-    if(d<.5){sv('sz-faceok',true);scanUI(true,'Olá, chefe '+faceName,true);for(let i=0;i<10;i++)fireFrom((Math.random()*N)|0,4);const m='Olá, chefe '+faceName+'. Estou à disposição.';log(m,'ai');speak(m);await sleep(2600)}
+    if(d<.5){sv('sz-faceok',true);scanUI(true,'Olá, chefe '+faceName,true);for(let i=0;i<10;i++)fireFrom((Math.random()*N)|0,4);const m='Olá, chefe '+faceName+'. Estou à disposição.';lastGreet=Date.now();log(m,'ai');speak(m);await sleep(2600)}
     else{scanUI(true,'Rosto não reconhecido');await sleep(2200)}
     scanUI(false)}
   catch(e){camClose();scanUI(false)}finally{faceRun=false}}
@@ -946,7 +1029,7 @@ async function whisper(){
 addEventListener('keydown',e=>{if(e.code==='Space'&&e.ctrlKey){e.preventDefault();$('mic').click()}});
 if(NATIVE)$('appnote').textContent='Para começar, cole a sua chave do Groq (grátis) e toque em Salvar.';
 if(NATIVE&&!gkey&&!akey)setTimeout(()=>openCfg('ia'),900);
-let greeted=false;addEventListener('pointerdown',()=>{if(greeted)return;greeted=true;if(!cmdCount&&!listening)setTimeout(()=>{if(!cmdCount&&!listening)speak('Olá, chefe. Eu sou o Soares. Pode falar.')},300)},{once:true});
+let greeted=NATIVE;addEventListener('pointerdown',()=>{if(greeted)return;greeted=true;if(!cmdCount&&!listening)setTimeout(()=>{if(!cmdCount&&!listening)speak('Olá, chefe. Eu sou o Soares. Pode falar.')},300)},{once:true});
 setTimeout(()=>{const s='Toque no microfone e fale comigo.';show(s,true);log('Olá, chefe. Eu sou o Soares.','ai')},700);
 }
 </script>
