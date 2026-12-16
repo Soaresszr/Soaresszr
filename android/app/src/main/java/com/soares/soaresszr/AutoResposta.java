@@ -1,0 +1,264 @@
+package com.soares.soaresszr;
+
+import android.app.Notification;
+import android.app.Person;
+import android.app.RemoteInput;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.Parcelable;
+import android.os.PowerManager;
+import android.service.notification.StatusBarNotification;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * Resposta automática do WhatsApp quando o chefe está ausente.
+ * Só conversas individuais, sempre se identificando como assistente,
+ * com limite por contato para nunca virar spam ou loop com outro robô.
+ */
+class AutoResposta {
+    static final String PREFS = "goat_auto";
+    static final String MARCA = "🤖";
+    static final String PREFIXO = "🤖 Soares, assistente do Renato: ";
+    static final Set<String> APPS = new HashSet<>(Arrays.asList("com.whatsapp", "com.whatsapp.w4b"));
+    static final long ESPERA = 7000;            // junta mensagens seguidas antes de responder
+    static final int MAX_CONTATO_HORA = 6, MAX_TOTAL_HORA = 40;
+    static final long TELA_MIN = 10 * 60_000L;  // "tela desligada há mais de 10 min"
+    static volatile long telaDesligouEm = 0;
+
+    private static final Handler H = new Handler(Looper.getMainLooper());
+    private static final Map<String, Runnable> agendados = new HashMap<>();
+    private static final Map<String, Pendente> ultimos = new HashMap<>();
+
+    static class Pendente { String nome; Notification.Action acao; List<String[]> hist; String ultimo; }
+
+    static boolean ausenteAgora(Context ctx, SharedPreferences sp) {
+        if (!sp.getBoolean("ativo", false)) return false;
+        if (sp.getBoolean("ausente", false)) return true;
+        if ("tela".equals(sp.getString("quando", "manual"))) {
+            PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
+            boolean ligada = pm != null && pm.isInteractive();
+            return !ligada && telaDesligouEm > 0 && System.currentTimeMillis() - telaDesligouEm > TELA_MIN;
+        }
+        return false;
+    }
+
+    static void talvez(Context ctx, StatusBarNotification sbn, Notification.Action acao) {
+        try {
+            if (acao == null || !APPS.contains(sbn.getPackageName())) return;
+            SharedPreferences sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+            if (!ausenteAgora(ctx, sp)) return;
+            if (sp.getBoolean("ausente", false) && sbn.getPostTime() < sp.getLong("desde", 0)) return;
+            Notification n = sbn.getNotification();
+            Bundle ex = n.extras;
+            if (ex.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION, false)) return;
+            String titulo = s(ex.getCharSequence(Notification.EXTRA_TITLE)).replaceAll("\\s*\\(\\d+ [^)]*\\)$", "");
+            String conv = s(ex.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE));
+            if (!conv.isEmpty() && !conv.equals(titulo)) return;                  // grupo
+            if (titulo.isEmpty() || titulo.contains(" @ ") || titulo.contains(": ")) return; // grupo
+            if (titulo.equalsIgnoreCase("WhatsApp") || titulo.equalsIgnoreCase("Você")) return;
+
+            String eu = s(ex.getCharSequence(Notification.EXTRA_SELF_DISPLAY_NAME));
+            if (eu.isEmpty() && Build.VERSION.SDK_INT >= 28) {
+                Object p = ex.get(Notification.EXTRA_MESSAGING_PERSON);
+                if (p instanceof Person && ((Person) p).getName() != null) eu = ((Person) p).getName().toString();
+            }
+            List<String[]> hist = new ArrayList<>();
+            Parcelable[] msgs = ex.getParcelableArray(Notification.EXTRA_MESSAGES);
+            if (msgs != null) for (Parcelable p : msgs) {
+                if (!(p instanceof Bundle)) continue;
+                Bundle b = (Bundle) p;
+                String tx = s(b.getCharSequence("text"));
+                CharSequence snd = b.getCharSequence("sender");
+                if (snd == null && Build.VERSION.SDK_INT >= 28) {
+                    Object pp = b.get("sender_person");
+                    if (pp instanceof Person && ((Person) pp).getName() != null) snd = ((Person) pp).getName();
+                }
+                String quem = snd == null ? "" : snd.toString();
+                if (!eu.isEmpty() && quem.equals(eu)) quem = "";
+                if (!tx.isEmpty()) hist.add(new String[]{quem, tx});
+            }
+            if (hist.isEmpty()) {
+                String tx = s(ex.getCharSequence(Notification.EXTRA_TEXT));
+                if (tx.isEmpty()) return;
+                hist.add(new String[]{titulo, tx});
+            }
+            String[] ult = hist.get(hist.size() - 1);
+            if (ult[0].isEmpty() || ult[1].startsWith(MARCA)) return;        // a última fala foi nossa
+            if (ult[1].equals(sp.getString("visto:" + titulo, null))) return; // já respondida
+
+            Pendente pd = new Pendente();
+            pd.nome = titulo; pd.acao = acao; pd.hist = hist; pd.ultimo = ult[1];
+            final Context app = ctx.getApplicationContext();
+            final String nome = titulo;
+            synchronized (agendados) {
+                ultimos.put(nome, pd);
+                Runnable antigo = agendados.remove(nome);
+                if (antigo != null) H.removeCallbacks(antigo);
+                Runnable r = () -> {
+                    synchronized (agendados) { agendados.remove(nome); }
+                    new Thread(() -> responder(app, nome)).start();
+                };
+                agendados.put(nome, r);
+                H.postDelayed(r, ESPERA);
+            }
+        } catch (Exception ignored) {}
+    }
+
+    private static void responder(Context ctx, String nome) {
+        try {
+            Pendente pd;
+            synchronized (agendados) { pd = ultimos.remove(nome); }
+            if (pd == null) return;
+            SharedPreferences sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+            if (!ausenteAgora(ctx, sp)) return;
+            if (pd.ultimo.equals(sp.getString("visto:" + nome, null))) return;
+            long agora = System.currentTimeMillis(), desde = sp.getLong("desde", 0);
+            JSONArray log = new JSONArray(sp.getString("log", "[]"));
+            int doContato = 0, total = 0;
+            boolean primeira = true;
+            for (int i = 0; i < log.length(); i++) {
+                JSONObject o = log.getJSONObject(i);
+                long t = o.optLong("t");
+                boolean mesmo = nome.equals(o.optString("nome"));
+                if (agora - t < 3600_000L) { total++; if (mesmo) doContato++; }
+                if (mesmo && t >= desde && agora - t < 6 * 3600_000L) primeira = false;
+            }
+            if (doContato >= MAX_CONTATO_HORA || total >= MAX_TOTAL_HORA) return;
+
+            String resp = gerar(sp, nome, pd.hist, primeira);
+            if (resp == null) {
+                if (!primeira) return;
+                resp = "Oi! O Renato está ausente agora, mas vou avisar ele que você mandou mensagem.";
+            }
+            enviar(ctx, pd.acao, PREFIXO + resp);
+
+            JSONObject o = new JSONObject();
+            o.put("t", agora); o.put("nome", nome); o.put("msg", cut(pd.ultimo, 200)); o.put("resp", resp);
+            log.put(o);
+            JSONArray keep = new JSONArray();
+            for (int i = Math.max(0, log.length() - 60); i < log.length(); i++) keep.put(log.get(i));
+            sp.edit().putString("visto:" + nome, pd.ultimo).putString("log", keep.toString()).apply();
+        } catch (Exception ignored) {}
+    }
+
+    static void enviar(Context ctx, Notification.Action a, String texto) throws Exception {
+        RemoteInput[] ris = a.getRemoteInputs();
+        Intent fill = new Intent();
+        Bundle b = new Bundle();
+        for (RemoteInput ri : ris) b.putCharSequence(ri.getResultKey(), texto);
+        RemoteInput.addResultsToIntent(ris, fill, b);
+        a.actionIntent.send(ctx, 0, fill);
+    }
+
+    private static String gerar(SharedPreferences sp, String nome, List<String[]> hist, boolean primeira) {
+        StringBuilder conv = new StringBuilder();
+        for (int i = Math.max(0, hist.size() - 8); i < hist.size(); i++) {
+            String[] h = hist.get(i);
+            boolean nosso = h[1].startsWith(MARCA);
+            String quem = h[0].isEmpty() ? (nosso ? "Soares (assistente)" : "Renato") : h[0];
+            String tx = h[1].startsWith(PREFIXO) ? h[1].substring(PREFIXO.length()) : h[1];
+            conv.append(quem).append(": ").append(tx).append('\n');
+        }
+        String sys = "Você é o Soares, assistente virtual do Renato Soares. O Renato está ausente agora e você responde por ele as mensagens do WhatsApp. "
+                + "Responda de acordo com o que a pessoa escreveu, de forma natural, educada e curta (1 ou 2 frases), em português do Brasil. "
+                + "Exemplo: se ela mandar \"oi\", responda algo como \"Oi, tudo bem?\". Se ela perguntar algo, responda o que fizer sentido sem inventar fatos. "
+                + "Você NÃO é o Renato e nunca finge ser ele. Não marque compromissos, não confirme nem prometa nada em nome dele, não fale de dinheiro, "
+                + "e nunca passe dados pessoais dele (endereço, localização, agenda, telefone, senhas). Se for algo importante ou urgente, diga que vai avisar o Renato assim que ele voltar. "
+                + "Não escreva prefixo nem assinatura: a identificação de assistente é colocada automaticamente. Escreva só o texto da resposta.";
+        String user = "Conversa no WhatsApp com " + nome + " (a mais recente por último):\n" + conv
+                + "\nEscreva a próxima resposta do Soares para " + nome + "."
+                + (primeira ? " É a primeira resposta para essa pessoa agora: além de responder, avise de forma curta que o Renato está ausente." : "");
+        String g = sp.getString("groq", ""), a = sp.getString("anth", "");
+        if (!g.isEmpty()) {
+            Set<String> modelos = new LinkedHashSet<>(Arrays.asList(sp.getString("gm", ""), "llama-3.3-70b-versatile", "llama-3.1-8b-instant"));
+            for (String m : modelos) {
+                if (m.isEmpty()) continue;
+                try { String r = limpar(groq(g, m, sys, user)); if (!r.isEmpty()) return r; } catch (Exception ignored) {}
+            }
+        }
+        if (!a.isEmpty()) {
+            try { String r = limpar(anth(a, sp.getString("am", "claude-haiku-5-5"), sys, user)); if (!r.isEmpty()) return r; } catch (Exception ignored) {}
+        }
+        return null;
+    }
+
+    private static String groq(String key, String model, String sys, String user) throws Exception {
+        JSONObject body = new JSONObject();
+        body.put("model", model);
+        body.put("temperature", 0.6);
+        boolean oss = model.contains("gpt-oss");
+        body.put("max_tokens", oss ? 900 : 250);
+        if (oss) body.put("reasoning_effort", "low");
+        JSONArray msgs = new JSONArray();
+        msgs.put(new JSONObject().put("role", "system").put("content", sys));
+        msgs.put(new JSONObject().put("role", "user").put("content", user));
+        body.put("messages", msgs);
+        JSONObject r = post("https://api.groq.com/openai/v1/chat/completions", body, "Authorization", "Bearer " + key, null, null);
+        return r.getJSONArray("choices").getJSONObject(0).getJSONObject("message").optString("content", "");
+    }
+
+    private static String anth(String key, String model, String sys, String user) throws Exception {
+        JSONObject body = new JSONObject();
+        body.put("model", model);
+        body.put("max_tokens", 250);
+        body.put("system", sys);
+        body.put("messages", new JSONArray().put(new JSONObject().put("role", "user").put("content", user)));
+        JSONObject r = post("https://api.anthropic.com/v1/messages", body, "x-api-key", key, "anthropic-version", "2023-06-01");
+        JSONArray c = r.getJSONArray("content");
+        for (int i = 0; i < c.length(); i++) if ("text".equals(c.getJSONObject(i).optString("type"))) return c.getJSONObject(i).optString("text", "");
+        return "";
+    }
+
+    private static JSONObject post(String url, JSONObject body, String h1, String v1, String h2, String v2) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        c.setConnectTimeout(10000);
+        c.setReadTimeout(20000);
+        c.setRequestMethod("POST");
+        c.setDoOutput(true);
+        c.setRequestProperty("Content-Type", "application/json");
+        c.setRequestProperty(h1, v1);
+        if (h2 != null) c.setRequestProperty(h2, v2);
+        try (OutputStream os = c.getOutputStream()) { os.write(body.toString().getBytes(StandardCharsets.UTF_8)); }
+        int code = c.getResponseCode();
+        if (code / 100 != 2) { c.disconnect(); throw new Exception("http " + code); }
+        try (InputStream is = c.getInputStream()) {
+            java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[4096];
+            int n;
+            while ((n = is.read(buf)) > 0) bo.write(buf, 0, n);
+            return new JSONObject(bo.toString("UTF-8"));
+        } finally { c.disconnect(); }
+    }
+
+    private static String limpar(String r) {
+        if (r == null) return "";
+        r = r.replaceAll("(?s)<think>.*?</think>", "").trim();
+        r = r.replaceAll("^(?i)(🤖\\s*)?soares[^:]{0,40}:\\s*", "");
+        if (r.length() > 1 && r.startsWith("\"") && r.endsWith("\"")) r = r.substring(1, r.length() - 1);
+        return cut(r.trim(), 400);
+    }
+
+    private static String s(CharSequence c) { return c == null ? "" : c.toString().trim(); }
+    private static String cut(String s, int n) { return s.length() > n ? s.substring(0, n) + "…" : s; }
+}

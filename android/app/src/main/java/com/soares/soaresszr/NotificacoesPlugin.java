@@ -100,4 +100,54 @@ public class NotificacoesPlugin extends Plugin {
         getContext().getSharedPreferences(NotificationService.PREFS, android.content.Context.MODE_PRIVATE).edit().putString("items", "[]").apply();
         call.resolve();
     }
+
+    // ---------- resposta automática do WhatsApp ----------
+    @PluginMethod
+    public void autoConfig(PluginCall call) {
+        SharedPreferences sp = getContext().getSharedPreferences(AutoResposta.PREFS, android.content.Context.MODE_PRIVATE);
+        SharedPreferences.Editor e = sp.edit();
+        boolean ativo = call.getBoolean("ativo", sp.getBoolean("ativo", false));
+        e.putBoolean("ativo", ativo);
+        if (call.getData().has("ausente")) {
+            boolean aus = call.getBoolean("ausente", false);
+            if (aus && !sp.getBoolean("ausente", false)) e.putLong("desde", System.currentTimeMillis());
+            e.putBoolean("ausente", aus);
+        }
+        if (call.getData().has("quando")) e.putString("quando", call.getString("quando", "manual"));
+        if (ativo) {
+            // as chaves ficam só na área privada do app, para responder com o app fechado
+            if (call.getData().has("groq")) e.putString("groq", call.getString("groq", ""));
+            if (call.getData().has("anth")) e.putString("anth", call.getString("anth", ""));
+            if (call.getData().has("gm")) e.putString("gm", call.getString("gm", ""));
+            if (call.getData().has("am")) e.putString("am", call.getString("am", ""));
+        } else {
+            e.remove("groq").remove("anth").putBoolean("ausente", false);
+        }
+        e.apply();
+        autoStatus(call);
+    }
+
+    @PluginMethod
+    public void autoStatus(PluginCall call) {
+        try {
+            SharedPreferences sp = getContext().getSharedPreferences(AutoResposta.PREFS, android.content.Context.MODE_PRIVATE);
+            JSObject r = new JSObject();
+            r.put("ativo", sp.getBoolean("ativo", false));
+            r.put("ausente", sp.getBoolean("ausente", false));
+            r.put("quando", sp.getString("quando", "manual"));
+            r.put("desde", sp.getLong("desde", 0));
+            r.put("temChave", !sp.getString("groq", "").isEmpty() || !sp.getString("anth", "").isEmpty());
+            r.put("log", new JSArray(sp.getString("log", "[]")));
+            r.put("leitor", enabled());
+            call.resolve(r);
+        } catch (Exception e) {
+            call.reject(e.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void autoLimpar(PluginCall call) {
+        getContext().getSharedPreferences(AutoResposta.PREFS, android.content.Context.MODE_PRIVATE).edit().putString("log", "[]").apply();
+        call.resolve();
+    }
 }

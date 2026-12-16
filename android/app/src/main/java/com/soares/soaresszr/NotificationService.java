@@ -27,6 +27,30 @@ public class NotificationService extends NotificationListenerService {
         @Override protected boolean removeEldestEntry(Map.Entry<String, Notification.Action> e) { return size() > 80; }
     };
 
+    private android.content.BroadcastReceiver tela;
+
+    @Override
+    public void onListenerConnected() {
+        try {
+            if (tela != null) return;
+            tela = new android.content.BroadcastReceiver() {
+                @Override public void onReceive(Context c, android.content.Intent i) {
+                    AutoResposta.telaDesligouEm = android.content.Intent.ACTION_SCREEN_OFF.equals(i.getAction()) ? System.currentTimeMillis() : 0;
+                }
+            };
+            android.content.IntentFilter f = new android.content.IntentFilter();
+            f.addAction(android.content.Intent.ACTION_SCREEN_OFF);
+            f.addAction(android.content.Intent.ACTION_SCREEN_ON);
+            registerReceiver(tela, f);
+        } catch (Exception ignored) {}
+    }
+
+    @Override
+    public void onListenerDisconnected() {
+        try { if (tela != null) unregisterReceiver(tela); } catch (Exception ignored) {}
+        tela = null;
+    }
+
     @Override
     public void onNotificationPosted(StatusBarNotification sbn) {
         try {
@@ -56,6 +80,7 @@ public class NotificationService extends NotificationListenerService {
                 if (ri != null && ri.length > 0) { reply = a; break; }
             }
             if (reply != null) { synchronized (respostas) { respostas.put(sbn.getKey(), reply); } o.put("resp", true); }
+            if (reply != null) AutoResposta.talvez(this, sbn, reply);
             synchronized (NotificationService.class) {
                 SharedPreferences sp = getSharedPreferences(PREFS, MODE_PRIVATE);
                 JSONArray arr = new JSONArray(sp.getString("items", "[]"));
