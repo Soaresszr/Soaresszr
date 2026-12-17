@@ -348,6 +348,7 @@ class AutoResposta {
                 new android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_ALARM).setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
             nm.createNotificationChannel(ch);
             Intent abrir = ctx.getPackageManager().getLaunchIntentForPackage("com.whatsapp");
+            if (abrir == null) abrir = ctx.getPackageManager().getLaunchIntentForPackage("com.whatsapp.w4b");
             if (abrir == null) abrir = ctx.getPackageManager().getLaunchIntentForPackage(ctx.getPackageName());
             android.app.PendingIntent pi = android.app.PendingIntent.getActivity(ctx, nome.hashCode(), abrir,
                 android.app.PendingIntent.FLAG_IMMUTABLE | android.app.PendingIntent.FLAG_UPDATE_CURRENT);
