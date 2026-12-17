@@ -486,7 +486,8 @@ let piperOk=null;if(NATIVE&&NP.PiperTts){try{NP.PiperTts.init().then(r=>{piperOk
 /* ---------- conversation ---------- */
 const hist=ld('sz-hist',[]).slice(-16);let heard='',ctrl=null;const saveH=()=>sv('sz-hist',hist.slice(-16));
 function log(text,who){const d=document.createElement('div');d.className='m '+who;d.textContent=text;$('log').appendChild(d);$('log').scrollTop=1e9}
-function speak(s){if(!voiceOn||!s)return;s=s.slice(0,1900);
+let spRun=false,spGen=0,streamOff=0;setInterval(()=>{if(streamOff&&Date.now()-streamOff>10*60e3)streamOff=0},60e3);
+function speak(s){if(!voiceOn||!s)return Promise.resolve();s=s.slice(0,1900);
   if(NATIVE){const T=NP.TextToSpeech,PT=NP.PiperTts;busy=1;if(!timerEnd&&!listening)$('st').textContent='Falando…';
     const sys=()=>T.stop().catch(()=>{}).then(()=>T.speak({text:s,lang:'pt-BR',rate:1.05,pitch:.95}));
     // limite de tempo: se a voz própria travar, para ela e usa a voz do celular
@@ -494,16 +495,16 @@ function speak(s){if(!voiceOn||!s)return;s=s.slice(0,1900);
     const piper=()=>Promise.race([PT.speak({text:s.replace(/[*_#`]/g,''),speed:1.0}),new Promise((_,rj)=>setTimeout(()=>rj(new Error('voz travou')),lim))])
       .catch(e=>{logErr('voz',e);try{PT.stop()}catch(x){}piperOk=false;return sys()});
     const run=PT&&piperOk!==false?piper():sys();
-    const done=()=>{busy=0;if(!timerEnd&&!listening)$('st').textContent=idleTxt()};
+    const done=()=>{if(spRun)return;busy=0;if(!timerEnd&&!listening)$('st').textContent=idleTxt()};
     const guard=setTimeout(done,lim*2+3000);
-    run.catch(()=>{}).then(()=>{clearTimeout(guard);done()});return}
-  if(tts){tts.speak(s,{voice:'glassy',language:'pt-BR'}).catch(()=>{});return}
+    return run.catch(()=>{}).then(()=>{clearTimeout(guard);done()})}
+  if(tts){return tts.speak(s,{voice:'glassy',language:'pt-BR'}).catch(()=>{})}
   busy=1;try{const u=new SpeechSynthesisUtterance(s);u.lang='pt-BR';u.rate=1.05;u.pitch=.9;u.onstart=()=>{busy=1;if(!timerEnd)$('st').textContent='Falando…'};u.onend=()=>{busy=0;if(!timerEnd)$('st').textContent=idleTxt()};speechSynthesis.cancel();speechSynthesis.speak(u);setTimeout(()=>{if(!speechSynthesis.speaking)busy=0},Math.max(3000,s.length*90))}catch(e){busy=0}}
-function stopSpeak(){if(NATIVE){try{NP.PiperTts&&NP.PiperTts.stop().catch(()=>{})}catch(e){}NP.TextToSpeech.stop().catch(()=>{});return}try{tts&&tts.stop()}catch(e){}try{speechSynthesis.cancel()}catch(e){}}
+function stopSpeak(){spGen++;spRun=false;if(NATIVE){try{NP.PiperTts&&NP.PiperTts.stop().catch(()=>{})}catch(e){}NP.TextToSpeech.stop().catch(()=>{});return}try{tts&&tts.stop()}catch(e){}try{speechSynthesis.cancel()}catch(e){}}
 function idleTxt(){let aus=false,w=false;try{aus=!!(autoSt&&autoSt.ausente)}catch(e){}try{w=NATIVE?!!bgOn:!!(wakeOn&&wakeRun)}catch(e){}
   const st=$('st');if(st){st.classList.toggle('aus',aus);st.classList.toggle('idle-off',!aus&&!w)}
   return aus?'Modo ausente · toque pra voltar':w?'Ouvindo em silêncio':'Pronto'}
-function think(on,label){busy=on?1:0;document.body.classList.toggle('busy',on);if(!timerEnd)$('st').textContent=on?(label||'Pensando…'):idleTxt();if(on)for(let i=0;i<6;i++)fireFrom((Math.random()*N)|0,4)}
+function think(on,label){busy=on||spRun?1:0;document.body.classList.toggle('busy',on);if(!timerEnd)$('st').textContent=on?(label||'Pensando…'):idleTxt();if(on)for(let i=0;i<6;i++)fireFrom((Math.random()*N)|0,4)}
 const canTalk=()=>voiceOn&&(NATIVE||tts||'speechSynthesis' in window);
 function show(s,force){if(!force&&canTalk()){$('say').classList.remove('on');return}$('say').textContent=s;$('say').classList.add('on')}
 function say(s){think(true,'Processando…');$('say').classList.remove('on');setTimeout(()=>{show(s);log(s,'ai');speak(s);think(false)},120)}
@@ -594,6 +595,27 @@ async function groqChat(msgs,signal,tries=0){
     if((r.status===404||r.status===400||r.status===403)&&tries<3){if(r.status===404||r.status===403)BADM.add(m);if(r.status===404)await groqModels(true);return groqChat(msgs,signal,tries+1)}
     const e=new Error('http');e.status=r.status;e.who='Groq';throw e}
   const j=await r.json();return(j.choices&&j.choices[0]&&j.choices[0].message.content||'').trim()}
+/* ---------- fala em fluxo: começa a falar antes da IA terminar ---------- */
+function streamSpeaker(){const gen=++spGen;let buf='',said=0,q=[],playing=false,ended=false,first=true;spRun=true;busy=1;
+  const clean=t=>t.replace(/\[\[[^\]]*\]\]/g,'').replace(/[*_#`>]/g,'').replace(/\s{2,}/g,' ').trim();
+  const finish=()=>{if(gen!==spGen)return;spRun=false;busy=0;if(!timerEnd&&!listening)$('st').textContent=idleTxt()};
+  const play=async()=>{if(playing)return;playing=true;while(q.length&&gen===spGen){const t=q.shift();if(!timerEnd&&!listening)$('st').textContent='Falando…';await speak(t)}playing=false;if(ended&&!q.length)finish()};
+  const take=final=>{let t=buf.slice(said);const open=t.indexOf('[[');let safe=t;if(open>=0&&t.indexOf(']]',open)<0)safe=t.slice(0,open);
+    let cut=-1;const re=/[.!?…:;](?=\s|$)|\n/g;let m;const min=first?8:50;while((m=re.exec(safe))){if(m.index+1>=min){cut=m.index+1}if(cut>=0&&!first&&cut>=140)break;if(first&&cut>=0)break}
+    if(final)cut=safe.length;if(cut<=0)return;const part=clean(safe.slice(0,cut));said+=cut;if(part){first=false;q.push(part);play()}};
+  return{push(d){if(gen!==spGen)return;buf+=d;take(false)},end(){if(gen!==spGen)return;take(true);ended=true;if(!playing&&!q.length)finish()},get spoke(){return said>0},abort(){if(gen===spGen){spGen++;spRun=false;busy=0}}}}
+async function groqStream(msgs,signal,onDelta){const F=window.CapacitorWebFetch;if(!F)throw new Error('sem fluxo');
+  const L=await groqModels();let m=await bestGroq(gmodel),tools=null;
+  if(webOn&&!newsCtx){const sm=['openai/gpt-oss-120b','openai/gpt-oss-20b'].find(x=>L.includes(x)&&!BADM.has(x));if(sm){m=sm;tools={tools:[{type:'browser_search'}],tool_choice:'auto'}}}
+  const long=expertMode==='ti'||/\b(explica|explique|detalh|passo a passo|codigo|texto|redacao|lista)\b/.test(norm(msgs[msgs.length-1].content||''));
+  const body=Object.assign({model:m,messages:msgs,temperature:.6,stream:true,max_completion_tokens:long?1400:(/gpt-oss|compound/.test(m)?700:350)},/gpt-oss/.test(m)?{reasoning_effort:'low'}:{},tools||{});
+  const r=await F('https://api.groq.com/openai/v1/chat/completions',{method:'POST',signal,headers:{'Content-Type':'application/json',Authorization:'Bearer '+gkey},body:JSON.stringify(body)});
+  if(!r.ok||!r.body){const e=new Error('http');e.status=r.status;e.who='Groq';throw e}
+  const rd=r.body.getReader(),dec=new TextDecoder();let rest='',out='';
+  for(;;){const {value,done}=await rd.read();if(done)break;rest+=dec.decode(value,{stream:true});const lines=rest.split('\n');rest=lines.pop();
+    for(const l of lines){const t=l.trim();if(!t.startsWith('data:'))continue;const d=t.slice(5).trim();if(d==='[DONE]')return out.trim();
+      try{const j=JSON.parse(d);const c=j.choices&&j.choices[0]&&j.choices[0].delta&&j.choices[0].delta.content;if(c){out+=c;onDelta(c)}}catch(e){}}}
+  return out.trim()}
 const sysFull=()=>sys()+(rems.length?' Anotações sem hora: '+rems.join('; ')+'.':'');
 function apiErr(e,b){const st=e&&e.status,who=b==='groq'?'Groq':'Claude';logErr(who,'HTTP '+(st||'sem resposta')+' '+(e&&e.message||''));
   if(!st){if(b==='groq')groqOk=false;else anthOk=false;return null}
@@ -699,13 +721,19 @@ async function ask(v,extraCtx,briefing){
   if(ctrl)ctrl.abort();ctrl=new AbortController();const my=ctrl;
   hist.push({role:'user',content:v});while(hist.length>16)hist.shift();saveH();
   think(true);$('say').classList.remove('on');const stuck=setTimeout(()=>{if(my===ctrl&&document.body.classList.contains('busy')){think(false);show('Demorou demais, chefe. Tenta de novo.',true)}},20000);
-  const done=raw=>{clearTimeout(stuck);const out=applyTags(raw)||'Feito, chefe.';if(convOn&&convActive&&canAutoListen())convPending=true;hist.push({role:'assistant',content:out});saveH();show(out);log(out,'ai');think(false);speak(out);newsCtx='';if(newsLink)action([{url:newsLink,label:'Ver no Google Notícias'}])};
+  const done=(raw,spoken)=>{clearTimeout(stuck);const out=applyTags(raw)||'Feito, chefe.';if(convOn&&convActive&&canAutoListen())convPending=true;hist.push({role:'assistant',content:out});saveH();show(out);log(out,'ai');think(false);if(!spoken)speak(out);newsCtx='';if(newsLink)action([{url:newsLink,label:'Ver no Google Notícias'}])};
   let lastMsg='';
   for(const b of order()){
     if(my!==ctrl)return;webLive=webOn&&b!=='app';
     try{
       if(b==='anthropic'){const out=await withTimeout(anthChat(hist,my.signal),12000);if(my!==ctrl)return;return done(out)}
-      if(b==='groq'){const out=await withTimeout(groqChat([{role:'system',content:sysFull()},...hist],my.signal),12000);if(my!==ctrl)return;return done(out)}
+      if(b==='groq'){const msgs=[{role:'system',content:sysFull()},...hist];
+        if(NATIVE&&voiceOn&&window.CapacitorWebFetch&&!streamOff){const sp=streamSpeaker();let got=false,acc='',dead=false;
+          try{const out=await new Promise((res,rej)=>{const t0=setTimeout(()=>{if(!got){dead=true;rej(new Error('tempo'))}},12000);
+              groqStream(msgs,my.signal,d=>{if(my!==ctrl||dead)return;got=true;acc+=d;sp.push(d)}).then(o=>{clearTimeout(t0);res(o)},e=>{clearTimeout(t0);rej(e)})});
+            if(my!==ctrl)return;sp.end();return done(out,true)}
+          catch(e){if(my!==ctrl)return;if(sp.spoke){sp.end();return done(acc,true)}sp.abort();if(e&&e.message==='tempo')throw e;logErr('fluxo',e);streamOff=Date.now()}}
+        const out=await withTimeout(groqChat(msgs,my.signal),12000);if(my!==ctrl)return;return done(out)}
       let got='';
       const r=await ai([{role:'user',content:sys()+'\n\n(Início da conversa)'},{role:'assistant',content:'Entendido, chefe.'},...hist],{signal:my.signal,cache:false,modelTier:'default',tools,
         onText:({text})=>{if(my!==ctrl)return;got=text;if(text&&text!=='Thinking...')show(text.replace(/\[\[[^\]]*\]?\]?/g,''))}});
