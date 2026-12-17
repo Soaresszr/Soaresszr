@@ -40,6 +40,14 @@
             android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" />
         </provider>
+        <service android:name=".GoatVoiceService" android:label="GOAT" android:permission="android.permission.BIND_VOICE_INTERACTION" android:exported="true">
+            <meta-data android:name="android.voice_interaction" android:resource="@xml/goat_voice" />
+            <intent-filter><action android:name="android.service.voice.VoiceInteractionService" /></intent-filter>
+        </service>
+        <service android:name=".GoatSessionService" android:permission="android.permission.BIND_VOICE_INTERACTION" android:exported="true" />
+        <service android:name=".GoatRecognitionService" android:label="GOAT" android:exported="true">
+            <intent-filter><action android:name="android.speech.RecognitionService" /><category android:name="android.intent.category.DEFAULT" /></intent-filter>
+        </service>
         <service android:name=".WakeService" android:exported="false" android:foregroundServiceType="microphone" />
         <service
             android:name=".NotificationService"
