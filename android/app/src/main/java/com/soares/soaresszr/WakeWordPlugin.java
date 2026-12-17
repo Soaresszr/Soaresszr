@@ -89,6 +89,47 @@ public class WakeWordPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void assistente(PluginCall call) {
+        boolean padrao = false;
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 29) {
+                android.app.role.RoleManager rm = getContext().getSystemService(android.app.role.RoleManager.class);
+                padrao = rm != null && rm.isRoleHeld(android.app.role.RoleManager.ROLE_ASSISTANT);
+            }
+        } catch (Exception ignored) {}
+        com.getcapacitor.JSObject o = new com.getcapacitor.JSObject();
+        o.put("padrao", padrao);
+        call.resolve(o);
+    }
+
+    @PluginMethod
+    public void abrirAssistente(PluginCall call) {
+        try {
+            Intent i = new Intent(android.provider.Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(i);
+        } catch (Exception e) {
+            Intent i = new Intent(android.provider.Settings.ACTION_VOICE_INPUT_SETTINGS);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(i);
+        }
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void btFim(PluginCall call) {
+        BtAudio.desligar(getContext());
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void btStatus(PluginCall call) {
+        com.getcapacitor.JSObject o = new com.getcapacitor.JSObject();
+        o.put("ativo", BtAudio.ativo);
+        call.resolve(o);
+    }
+
+    @PluginMethod
     public void pause(PluginCall call) {
         WakeService.pause();
         call.resolve();

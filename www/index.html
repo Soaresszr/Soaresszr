@@ -203,6 +203,11 @@ body.wake .mark i{background:var(--cy);box-shadow:0 0 16px var(--cy);animation:p
     <button type="button" id="cv2" class="tog" aria-pressed="true">Modo conversa</button>
     <p class="note">No modo conversa ele volta a te ouvir depois de cada resposta sem puxar assunto. Diga “tchau” ou “só isso” para encerrar.</p>
   </div>
+  <div class="card" id="asCard" hidden><h5>Relógio e botão de assistente</h5>
+    <p class="note" id="asT">Verificando…</p>
+    <div class="btns"><button class="pri" id="asB" type="button">Definir GOAT como assistente</button></div>
+    <p class="note">Com o GOAT como assistente do celular, segurar o botão do relógio (ou do fone Bluetooth) abre o Soares em vez do Gemini. Ele ouve pelo microfone do relógio e responde nele.</p>
+  </div>
   <div class="card"><h5>Abertura do app</h5>
     <button type="button" id="hg2" class="tog" aria-pressed="true">Painel de resumo ao abrir</button>
     <label for="abM">Falar o resumo ao abrir</label><select id="abM"><option value="dia">Uma vez por dia</option><option value="periodo">Manhã, tarde e noite</option><option value="sempre">Toda vez que abrir</option><option value="nunca">Nunca</option></select>
@@ -731,7 +736,11 @@ async function bgStart(first){try{const st=await WW.start();bgOn=true;sv('sz-bgw
 if(WW){try{WW.addListener('wake',onBgWake);WW.addListener('stopped',()=>{bgOn=false;sv('sz-bgwake',false);bgUI()})}catch(e){}
   if(bgOn||wakeOn)bgStart(false);
   setTimeout(()=>WW.status().then(s=>{if(s&&s.pendingWake)onBgWake()}).catch(()=>{}),600);
-  setInterval(()=>{if(bgOn&&bgPaused&&!listening&&!busy&&!convPending&&!convActive&&Date.now()-lastWake>2500){bgPaused=false;WW.resume().catch(()=>{})}},1000)}
+  setInterval(()=>{if(bgOn&&bgPaused&&!listening&&!busy&&!convPending&&!convActive&&Date.now()-lastWake>2500){bgPaused=false;WW.resume().catch(()=>{})}},1000);
+  setInterval(()=>{if(!listening&&!busy&&!convPending&&!convActive&&Date.now()-lastWake>4000)WW.btFim().catch(()=>{})},3000);
+  const asUI=async()=>{const c=$('asCard');c.hidden=false;try{const r=await WW.assistente();$('asT').textContent=r.padrao?'✓ O GOAT é o assistente do celular. Segure o botão do relógio e fale.':'Hoje o botão do relógio abre o Gemini. Toque abaixo e escolha GOAT em “App assistente digital”.';$('asB').hidden=!!r.padrao}catch(e){$('asT').textContent='Toque abaixo e escolha GOAT em “App assistente digital”.'}};
+  $('asB').addEventListener('click',()=>{WW.abrirAssistente().catch(()=>{});show('Toque em “App assistente digital” e escolha GOAT.',true)});
+  asUI();document.addEventListener('visibilitychange',()=>{if(!document.hidden)asUI()})}
 $('bgw').addEventListener('click',()=>{if(!WW)return;if(bgOn){WW.stop().catch(()=>{});bgOn=false;sv('sz-bgwake',false);bgUI();show('Escuta com o app fechado desligada.',true)}else bgStart(true)});
 bgUI();
 /* ---------- modo conversa ---------- */

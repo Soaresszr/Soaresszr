@@ -47,7 +47,17 @@ public class MainActivity extends BridgeActivity {
 
     /** Quando chamado pela palavra "Soares", aparece até com a tela bloqueada. */
     private void handleWake(Intent intent) {
-        if (intent == null || !intent.getBooleanExtra(EXTRA_WAKE, false)) return;
+        if (intent == null) return;
+        String act = intent.getAction();
+        boolean assist = Intent.ACTION_ASSIST.equals(act) || Intent.ACTION_VOICE_COMMAND.equals(act)
+                || "android.speech.action.VOICE_SEARCH_HANDS_FREE".equals(act);
+        if (assist) {
+            // chamado pelo botão do relógio/fone: usa o microfone e o alto-falante dele
+            if (!Intent.ACTION_ASSIST.equals(act)) BtAudio.ligar(this);
+            intent.setAction(Intent.ACTION_MAIN);
+            intent.putExtra(EXTRA_WAKE, true);
+        }
+        if (!intent.getBooleanExtra(EXTRA_WAKE, false)) return;
         if (Build.VERSION.SDK_INT >= 27) {
             setShowWhenLocked(true);
             setTurnScreenOn(true);
