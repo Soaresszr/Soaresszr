@@ -49,6 +49,7 @@ class AutoResposta {
 
     private static final Handler H = new Handler(Looper.getMainLooper());
     private static final Map<String, Runnable> agendados = new HashMap<>();
+    static final Map<String, Notification.Action> ACOES = new HashMap<>();
     private static final Map<String, Pendente> ultimos = new HashMap<>();
 
     static class Pendente { String nome; Notification.Action acao; List<String[]> hist; String ultimo; String tipo = ""; boolean urgente; }
@@ -85,6 +86,7 @@ class AutoResposta {
             Notification n = sbn.getNotification();
             Bundle ex = n.extras;
             String titulo = s(ex.getCharSequence(Notification.EXTRA_TITLE)).replaceAll("\\s*\\(\\d+ [^)]*\\)$", "");
+            if (acao != null && !titulo.isEmpty()) synchronized (ACOES) { ACOES.put(titulo, acao); }
             if (acao == null) { if (!titulo.isEmpty() && !titulo.equalsIgnoreCase("WhatsApp")) diag(ctx, titulo + ": notificação sem a opção Responder"); return; }
             if (!ausenteAgora(ctx, sp)) { diag(ctx, titulo + ": não respondi, modo ausente desligado"); return; }
             if (sp.getBoolean("ausente", false) && sbn.getPostTime() < sp.getLong("desde", 0)) return;
@@ -179,8 +181,10 @@ class AutoResposta {
             }
             // agenda: a IA pode marcar compromisso com a tag [[AGENDA: ISO|minutos|título]]
             java.util.regex.Matcher mt = java.util.regex.Pattern.compile("\\[\\[\\s*AGENDA\\s*:\\s*([^\\]]*)\\]\\]", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(resp);
-            while (mt.find()) marcar(ctx, sp, nome, mt.group(1));
+            String problema = null;
+            while (mt.find()) { String r2 = marcar(ctx, sp, nome, mt.group(1)); if (r2 != null) problema = r2; }
             resp = resp.replaceAll("\\[\\[[^\\]]*\\]\\]", "").replaceAll("\\s{2,}", " ").trim();
+            if (problema != null) resp = problema;
             if (resp.isEmpty()) resp = "Combinado! 👍";
             // apresentação só na primeira mensagem da conversa; depois, conversa normal
             String envio = (primeira ? PREFIXO : "") + resp + INVIS;
@@ -226,7 +230,7 @@ class AutoResposta {
         String agoraTxt = fmt.format(new java.util.Date());
         StringBuilder ocup = new StringBuilder();
         try {
-            JSONArray oc = new JSONArray(sp.getString("ocupado", "[]"));
+            JSONArray oc = ocupadoTodos(sp);
             java.text.SimpleDateFormat f2 = new java.text.SimpleDateFormat("EEE dd/MM HH:mm", new java.util.Locale("pt", "BR"));
             for (int i = 0; i < oc.length() && i < 25; i++) {
                 JSONObject o = oc.getJSONObject(i);
@@ -241,9 +245,13 @@ class AutoResposta {
                 + "Acompanhe o jeito da pessoa: descontraído com quem escreve solto, mais formal com quem escreve formal. "
                 + "A CONVERSA: na primeira mensagem você já foi apresentado automaticamente como assistente do Renato; NÃO se apresente de novo e não repita que é assistente nas mensagens seguintes. "
                 + "Seu objetivo é entender o assunto e ajudar: responda o que der, anote recados para o Renato e, quando a pessoa quiser falar com ele, marcar reunião, visita, ligação ou compromisso, você pode agendar. "
-                + "AGENDAR: combine o dia e o horário com a pessoa (pergunte se ela não disser). Horários em que o Renato JÁ está ocupado: " + (ocup.length() == 0 ? "nenhum registrado" : ocup.toString())
-                + " Não marque nesses horários nem em cima deles (sugira outro), não marque de madrugada (antes das 7h ou depois das 22h) e nunca conte à pessoa o que o Renato tem nos outros horários, só diga que ele já tem compromisso. "
-                + "Quando o dia e a hora estiverem combinados, confirme para a pessoa (ex.: \"Fechado! Marquei sexta, 14h, com o Renato 👍\") e coloque NO FINAL da sua resposta a etiqueta [[AGENDA: AAAA-MM-DDTHH:MM|duração em minutos|título curto]], por exemplo [[AGENDA: 2026-12-19T14:00|60|Reunião com Maria]]. A etiqueta é escondida da pessoa. Use uma etiqueta só por compromisso combinado. "
+                + "AGENDAR: combine o dia e o horário com a pessoa (pergunte se ela não disser). O Renato só atende " + expTxt(sp) + ": ofereça e aceite apenas horários dentro disso. "
+                + "Horários em que ele JÁ está ocupado: " + (ocup.length() == 0 ? "nenhum registrado" : ocup.toString())
+                + " Não marque nesses horários nem em cima deles (sugira outro) e nunca conte à pessoa o que o Renato tem nos outros horários, só diga que ele já tem compromisso. "
+                + ("auto".equals(sp.getString("agendaModo", "aprovar"))
+                    ? "Quando o dia e a hora estiverem combinados, confirme para a pessoa (ex.: \"Fechado! Marquei sexta, 14h, com o Renato 👍\") "
+                    : "Quando o dia e a hora estiverem combinados, NÃO diga que está confirmado: diga que vai confirmar com o Renato e avisa em seguida (ex.: \"Anotei sexta às 14h! Vou confirmar com o Renato e já te aviso 👍\") ")
+                + "e coloque NO FINAL da sua resposta a etiqueta [[AGENDA: AAAA-MM-DDTHH:MM|duração em minutos|título curto]], por exemplo [[AGENDA: 2026-12-19T14:00|60|Reunião com Maria]]. A etiqueta é escondida da pessoa. Use uma etiqueta só por compromisso combinado. "
                 + "REGRAS QUE NUNCA MUDAM: você NÃO é o Renato e nunca finge ser ele; não fale de dinheiro, pagamentos, preços ou empréstimos (diga que o Renato resolve isso direto com ela); "
                 + "nunca passe dados dele (endereço, localização, telefone, senhas, documentos). Se for algo urgente, diga com carinho que já vai avisar o Renato. "
                 + "Escreva só o texto da resposta, sem assinatura.";
@@ -331,7 +339,24 @@ class AutoResposta {
         "\\b(urgente|urgencia|emergencia|socorro|acidente|hospital|ambulancia|samu|bombeiro|policia|me liga|liga pra mim|liga aqui|liga agora|atende o telefone|atende ai|preciso falar com voce agora|morreu|faleceu|infarto|desmaiou|sangrando|perigo|ajuda urgente|ta vivo|ta tudo bem com voce|cade voce)\\b");
     private static final Map<String, Long> ultimoAlerta = new HashMap<>();
 
-    static void marcar(Context ctx, SharedPreferences sp, String nome, String tag) {
+    // ---------- agenda: expediente, aprovação e mensagens ao contato ----------
+    static JSONObject expediente(SharedPreferences sp) {
+        try { return new JSONObject(sp.getString("expediente", "{\"ini\":13,\"fim\":22,\"dias\":[0,1,2,3,4,5,6]}")); }
+        catch (Exception e) { return new JSONObject(); }
+    }
+
+    static String expTxt(SharedPreferences sp) {
+        JSONObject e = expediente(sp);
+        String[] nomes = {"domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"};
+        JSONArray d = e.optJSONArray("dias");
+        StringBuilder sb = new StringBuilder();
+        if (d == null || d.length() == 7) sb.append("todos os dias");
+        else for (int i = 0; i < d.length(); i++) { if (i > 0) sb.append(", "); sb.append(nomes[d.optInt(i) % 7]); }
+        return sb + ", das " + e.optInt("ini", 13) + "h às " + e.optInt("fim", 22) + "h";
+    }
+
+    /** Valida e registra. Devolve null se deu certo, ou o texto a mandar para a pessoa se o horário não serve. */
+    static String marcar(Context ctx, SharedPreferences sp, String nome, String tag) {
         try {
             String[] p = tag.split("\\|");
             String iso = p[0].trim();
@@ -339,29 +364,132 @@ class AutoResposta {
             f.setTimeZone(java.util.TimeZone.getDefault());
             long t = f.parse(iso.length() >= 16 ? iso.substring(0, 16) : iso).getTime();
             int min = 60;
-            try { if (p.length > 1) min = Integer.parseInt(p[1].trim().replaceAll("\\D", "")); } catch (Exception ignored) {}
+            try { if (p.length > 1) min = Math.max(15, Math.min(480, Integer.parseInt(p[1].trim().replaceAll("\\D", "")))); } catch (Exception ignored) {}
             String titulo = p.length > 2 ? p[2].trim() : "Compromisso com " + nome;
             if (!titulo.toLowerCase().contains(nome.toLowerCase().split(" ")[0])) titulo = titulo + " (" + nome + ")";
-            JSONObject o = new JSONObject().put("t", t).put("min", min).put("titulo", titulo).put("nome", nome).put("criado", System.currentTimeMillis());
-            JSONArray ag = new JSONArray(sp.getString("agenda", "[]"));
-            ag.put(o);
-            JSONArray oc = new JSONArray(sp.getString("ocupado", "[]"));
-            oc.put(new JSONObject().put("t", t).put("min", min));
-            sp.edit().putString("agenda", ag.toString()).putString("ocupado", oc.toString()).apply();
-            java.text.SimpleDateFormat fb = new java.text.SimpleDateFormat("EEE dd/MM 'às' HH:mm", new java.util.Locale("pt", "BR"));
-            String quando = fb.format(new java.util.Date(t));
-            diag(ctx, nome + ": marquei " + titulo + " — " + quando + " 📅");
+            // horário de trabalho
+            JSONObject ex = expediente(sp);
+            java.util.Calendar c = java.util.Calendar.getInstance();
+            c.setTimeInMillis(t);
+            int dia = c.get(java.util.Calendar.DAY_OF_WEEK) - 1;
+            double ini = c.get(java.util.Calendar.HOUR_OF_DAY) + c.get(java.util.Calendar.MINUTE) / 60.0;
+            double fim = ini + min / 60.0;
+            boolean diaOk = false;
+            JSONArray dias = ex.optJSONArray("dias");
+            if (dias == null) diaOk = true; else for (int i = 0; i < dias.length(); i++) if (dias.optInt(i) == dia) diaOk = true;
+            if (t < System.currentTimeMillis() + 30 * 60_000L)
+                return "Esse horário já está muito em cima 😅 Pode ser outro dia ou mais tarde?";
+            if (!diaOk || ini < ex.optInt("ini", 13) || fim > ex.optInt("fim", 22))
+                return "Esse horário não vai dar 😕 O Renato atende " + expTxt(sp) + ". Qual horário fica bom pra você dentro disso?";
+            // choque com compromisso
+            JSONArray oc = ocupadoTodos(sp);
+            for (int i = 0; i < oc.length(); i++) {
+                JSONObject o = oc.getJSONObject(i);
+                long a = o.optLong("t"), b = a + o.optInt("min", 60) * 60_000L;
+                if (t < b && t + min * 60_000L > a) return "Nesse horário ele já tem um compromisso 😕 Pode ser em outro horário?";
+            }
+            boolean auto = "auto".equals(sp.getString("agendaModo", "aprovar"));
+            long id = System.currentTimeMillis();
+            JSONObject o = new JSONObject().put("id", id).put("t", t).put("min", min).put("titulo", titulo).put("nome", nome)
+                .put("criado", id).put("status", auto ? "confirmado" : "pendente");
+            JSONArray cs = new JSONArray(sp.getString("compromissos", "[]"));
+            cs.put(o);
+            SharedPreferences.Editor ed = sp.edit().putString("compromissos", podar(cs).toString());
+            if (auto) { JSONArray ag = new JSONArray(sp.getString("agenda", "[]")); ag.put(o); ed.putString("agenda", ag.toString()); }
+            ed.apply();
+            diag(ctx, nome + ": " + (auto ? "marquei " : "pediu ") + titulo + " — " + quando(t) + (auto ? " 📅" : " (esperando sua aprovação)"));
+            avisarCompromisso(ctx, o, auto);
+            return null;
+        } catch (Exception e) { diag(ctx, nome + ": não consegui marcar o compromisso (" + e.getMessage() + ")"); return null; }
+    }
+
+    /** Horários ocupados: agenda do app + compromissos pendentes/confirmados do WhatsApp. */
+    static JSONArray ocupadoTodos(SharedPreferences sp) {
+        JSONArray r = new JSONArray();
+        try {
+            JSONArray a = new JSONArray(sp.getString("ocupado", "[]"));
+            for (int i = 0; i < a.length(); i++) r.put(a.get(i));
+            JSONArray cs = new JSONArray(sp.getString("compromissos", "[]"));
+            for (int i = 0; i < cs.length(); i++) {
+                JSONObject o = cs.getJSONObject(i);
+                String st = o.optString("status");
+                if ("pendente".equals(st) || "confirmado".equals(st)) r.put(new JSONObject().put("t", o.optLong("t")).put("min", o.optInt("min", 60)));
+            }
+        } catch (Exception ignored) {}
+        return r;
+    }
+
+    static JSONArray podar(JSONArray cs) throws Exception {
+        JSONArray k = new JSONArray();
+        long lim = System.currentTimeMillis() - 7 * 86_400_000L;
+        for (int i = 0; i < cs.length(); i++) { JSONObject o = cs.getJSONObject(i); if (o.optLong("t") > lim) k.put(o); }
+        return k;
+    }
+
+    static String quando(long t) {
+        return new java.text.SimpleDateFormat("EEEE, dd/MM 'às' HH:mm", new java.util.Locale("pt", "BR")).format(new java.util.Date(t));
+    }
+
+    static void avisarCompromisso(Context ctx, JSONObject o, boolean auto) {
+        try {
+            long id = o.getLong("id");
             android.app.NotificationManager nm = (android.app.NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
-            nm.createNotificationChannel(new android.app.NotificationChannel("goat_agenda", "Compromissos marcados", android.app.NotificationManager.IMPORTANCE_DEFAULT));
+            nm.createNotificationChannel(new android.app.NotificationChannel("goat_compromissos", "Compromissos do WhatsApp", android.app.NotificationManager.IMPORTANCE_HIGH));
             Intent abrir = ctx.getPackageManager().getLaunchIntentForPackage(ctx.getPackageName());
-            android.app.PendingIntent pi = android.app.PendingIntent.getActivity(ctx, ("ag" + t).hashCode(), abrir,
+            android.app.PendingIntent pi = android.app.PendingIntent.getActivity(ctx, (int) (id % 100000), abrir,
                 android.app.PendingIntent.FLAG_IMMUTABLE | android.app.PendingIntent.FLAG_UPDATE_CURRENT);
-            nm.notify(("ag" + t + nome).hashCode(), new Notification.Builder(ctx, "goat_agenda")
+            Notification.Builder nb = new Notification.Builder(ctx, "goat_compromissos")
                 .setSmallIcon(ctx.getApplicationInfo().icon)
-                .setContentTitle("📅 Novo compromisso: " + titulo)
-                .setContentText(quando + " · marcado pelo GOAT no WhatsApp")
-                .setContentIntent(pi).setAutoCancel(true).build());
-        } catch (Exception e) { diag(ctx, nome + ": não consegui marcar o compromisso (" + e.getMessage() + ")"); }
+                .setContentTitle((auto ? "📅 Marquei: " : "📅 Aprovar? ") + o.optString("titulo"))
+                .setContentText(quando(o.optLong("t")) + " · pedido de " + o.optString("nome") + " no WhatsApp")
+                .setContentIntent(pi).setAutoCancel(true);
+            if (!auto) {
+                nb.addAction(new Notification.Action.Builder(null, "✅ Confirmar", decisao(ctx, id, true)).build());
+                nb.addAction(new Notification.Action.Builder(null, "❌ Recusar", decisao(ctx, id, false)).build());
+            }
+            nm.notify((int) (id % 100000), nb.build());
+        } catch (Exception ignored) {}
+    }
+
+    private static android.app.PendingIntent decisao(Context ctx, long id, boolean ok) {
+        Intent i = new Intent(ctx, DecisaoReceiver.class);
+        i.putExtra("id", id);
+        i.putExtra("ok", ok);
+        return android.app.PendingIntent.getBroadcast(ctx, (int) (id % 100000) * 2 + (ok ? 1 : 0), i,
+            android.app.PendingIntent.FLAG_IMMUTABLE | android.app.PendingIntent.FLAG_UPDATE_CURRENT);
+    }
+
+    /** Confirmar/recusar um pedido, ou desmarcar (cancelar) um confirmado. Avisa a pessoa no WhatsApp. */
+    static String decidir(Context ctx, long id, String acao) {
+        try {
+            SharedPreferences sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+            JSONArray cs = new JSONArray(sp.getString("compromissos", "[]"));
+            JSONObject o = null;
+            for (int i = 0; i < cs.length(); i++) if (cs.getJSONObject(i).optLong("id") == id) o = cs.getJSONObject(i);
+            if (o == null) return "não encontrado";
+            String nome = o.optString("nome"), q = quando(o.optLong("t"));
+            SharedPreferences.Editor ed = sp.edit();
+            String msg;
+            if ("confirmar".equals(acao)) {
+                o.put("status", "confirmado");
+                JSONArray ag = new JSONArray(sp.getString("agenda", "[]")); ag.put(o); ed.putString("agenda", ag.toString());
+                msg = "Boa notícia, " + nome.split(" ")[0] + "! O Renato confirmou: " + q + " ✅ Até lá!";
+            } else {
+                o.put("status", "recusar".equals(acao) ? "recusado" : "cancelado");
+                msg = "recusar".equals(acao)
+                    ? "Oi, " + nome.split(" ")[0] + "! O Renato não vai conseguir " + q + " 😕 Quer sugerir outro dia e horário?"
+                    : "Oi, " + nome.split(" ")[0] + "! O Renato precisou desmarcar o compromisso de " + q + " 😕 Quer combinar outro horário?";
+            }
+            ed.putString("compromissos", cs.toString()).apply();
+            ((android.app.NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE)).cancel((int) (id % 100000));
+            Notification.Action a;
+            synchronized (ACOES) { a = ACOES.get(nome); }
+            if (a == null) { diag(ctx, nome + ": " + acao + " feito, mas não consegui avisar no WhatsApp (avise você)"); return "sem_whats"; }
+            try { enviar(ctx, a, msg + INVIS); }
+            catch (Exception e) { diag(ctx, nome + ": " + acao + " feito, mas não consegui avisar no WhatsApp (avise você)"); return "sem_whats"; }
+            diag(ctx, nome + ": " + ("confirmar".equals(acao) ? "confirmado ✓ e avisei" : "recusar".equals(acao) ? "recusado e avisei" : "desmarcado e avisei"));
+            return "ok";
+        } catch (Exception e) { return "erro " + e.getMessage(); }
     }
 
     static String norm(String t) {

@@ -40,6 +40,7 @@
             android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" />
         </provider>
+        <receiver android:name=".DecisaoReceiver" android:exported="false" />
         <service android:name=".GoatVoiceService" android:label="GOAT" android:permission="android.permission.BIND_VOICE_INTERACTION" android:exported="true">
             <meta-data android:name="android.voice_interaction" android:resource="@xml/goat_voice" />
             <intent-filter><action android:name="android.service.voice.VoiceInteractionService" /></intent-filter>

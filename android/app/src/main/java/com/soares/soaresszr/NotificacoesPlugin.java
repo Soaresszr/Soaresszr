@@ -119,6 +119,8 @@ public class NotificacoesPlugin extends Plugin {
         }
         if (call.getData().has("quando")) e.putString("quando", call.getString("quando", "manual"));
         if (call.getData().has("ocupado")) { try { e.putString("ocupado", call.getArray("ocupado").toString()); } catch (Exception ignored) {} }
+        if (call.getData().has("agendaModo")) e.putString("agendaModo", call.getString("agendaModo", "aprovar"));
+        if (call.getData().has("expediente")) { try { e.putString("expediente", call.getObject("expediente").toString()); } catch (Exception ignored) {} }
         if (call.getData().has("filtro")) e.putString("filtro", call.getString("filtro", "todos"));
         if (call.getData().has("contatos")) { try { e.putString("contatos", call.getArray("contatos").toString()); } catch (Exception ignored) {} }
         if (ativo) {
@@ -144,6 +146,9 @@ public class NotificacoesPlugin extends Plugin {
             r.put("quando", sp.getString("quando", "manual"));
             r.put("filtro", sp.getString("filtro", "todos"));
             r.put("agenda", new JSArray(sp.getString("agenda", "[]")));
+            r.put("compromissos", new JSArray(sp.getString("compromissos", "[]")));
+            r.put("agendaModo", sp.getString("agendaModo", "aprovar"));
+            r.put("expediente", new JSObject(sp.getString("expediente", "{\"ini\":13,\"fim\":22,\"dias\":[0,1,2,3,4,5,6]}")));
             r.put("contatos", new JSArray(sp.getString("contatos", "[]")));
             r.put("desde", sp.getLong("desde", 0));
             r.put("temChave", !sp.getString("groq", "").isEmpty() || !sp.getString("anth", "").isEmpty());
@@ -177,5 +182,18 @@ public class NotificacoesPlugin extends Plugin {
     public void autoAgendaOk(PluginCall call) {
         getContext().getSharedPreferences(AutoResposta.PREFS, android.content.Context.MODE_PRIVATE).edit().putString("agenda", "[]").apply();
         call.resolve();
+    }
+
+    @PluginMethod
+    public void autoDecidir(PluginCall call) {
+        final long id = call.getLong("id", 0L);
+        final String acao = call.getString("acao", "confirmar");
+        final android.content.Context ctx = getContext();
+        new Thread(() -> {
+            String r = AutoResposta.decidir(ctx, id, acao);
+            JSObject o = new JSObject();
+            o.put("r", r);
+            call.resolve(o);
+        }).start();
     }
 }

@@ -128,7 +128,14 @@ body.wake .mark i{background:var(--cy);box-shadow:0 0 16px var(--cy);animation:p
 #cfg .card.fold>[data-keep][hidden]{display:none!important}
 #cfg .card .more{display:block;width:100%;margin-top:10px;padding:10px 0 2px;border:0;background:none;color:var(--cy);font:800 14px Manrope,sans-serif;cursor:pointer;text-align:center}
 #cfg .tabs button{flex:1}
-#cfg .note.warn{color:#ffcf6b}#arL li,#arD li{display:block;line-height:1.4}#cfg .ctAdd{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}#cfg .ctAdd input{width:100%;flex:1 1 100%;min-width:0;margin:0}#cfg .ctAdd select{width:auto;flex:1;min-width:0;margin:0}#cfg .ctAdd button{width:56px;height:48px;flex:none;background:var(--cy);color:#fff;border-radius:12px;border:0;font:800 20px Manrope,sans-serif}#ctL li{display:flex;justify-content:space-between;align-items:center;gap:8px}#ctL li button{border:0;background:transparent;color:var(--dim);font-size:16px;cursor:pointer;width:36px;height:36px}#ctL .tp{color:var(--cy);font-size:13px;margin-left:6px}#cfg h6.sub{margin:14px 0 6px;font-size:13px;color:var(--dim)}#arD li{font-size:13px;color:var(--dim)}#arL li b{margin-right:4px}
+#cfg .note.warn{color:#ffcf6b}#cfg .hrs{display:flex;align-items:center;gap:8px}#cfg .hrs select{flex:1;margin:0}#cfg .hrs span{color:var(--dim);font-size:14px}
+#cfg .dias{display:flex;gap:5px;margin:10px 0 4px}#cfg .dias button{flex:1;height:38px;border-radius:10px;border:1px solid var(--edge);background:rgba(255,255,255,.04);color:var(--dim);font:800 12.5px Manrope,sans-serif;cursor:pointer;padding:0}
+#cfg .dias button[aria-pressed=true]{background:var(--cy);border-color:var(--cy);color:#fff}
+#cpL{max-height:none}#cpL li{display:block;line-height:1.4;padding:12px}#cpL .st{display:inline-block;margin-left:6px;font-size:11.5px;font-weight:800;padding:2px 8px;border-radius:8px}
+#cpL .pendente .st{background:rgba(255,190,60,.15);color:#ffcf6b}#cpL .confirmado .st{background:rgba(61,220,132,.15);color:#3ddc84}#cpL .velho{opacity:.5}
+#cpL .q{display:block;color:var(--dim);font-size:13px}#cpL .bb{display:flex;gap:8px;margin-top:8px}#cpL .bb button{flex:1;height:38px;border-radius:11px;border:1px solid var(--edge);background:rgba(255,255,255,.05);color:var(--ink);font:800 13px Manrope,sans-serif;cursor:pointer}
+#cpL .bb .ok{background:var(--cy);border-color:var(--cy);color:#fff}
+#arL li,#arD li{display:block;line-height:1.4}#cfg .ctAdd{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}#cfg .ctAdd input{width:100%;flex:1 1 100%;min-width:0;margin:0}#cfg .ctAdd select{width:auto;flex:1;min-width:0;margin:0}#cfg .ctAdd button{width:56px;height:48px;flex:none;background:var(--cy);color:#fff;border-radius:12px;border:0;font:800 20px Manrope,sans-serif}#ctL li{display:flex;justify-content:space-between;align-items:center;gap:8px}#ctL li button{border:0;background:transparent;color:var(--dim);font-size:16px;cursor:pointer;width:36px;height:36px}#ctL .tp{color:var(--cy);font-size:13px;margin-left:6px}#cfg h6.sub{margin:14px 0 6px;font-size:13px;color:var(--dim)}#arD li{font-size:13px;color:var(--dim)}#arL li b{margin-right:4px}
 #cfg .tog{display:flex;align-items:center;justify-content:space-between;text-align:left;padding:0 14px;background:rgba(0,0,0,.2)}
 #cfg .tog::after{content:"";flex:none;width:44px;height:26px;border-radius:13px;background:rgba(255,255,255,.15);box-shadow:inset 0 0 0 1px var(--edge);transition:background .2s;
   background-image:radial-gradient(circle at 13px 13px,#fff 9px,transparent 10px)}
@@ -315,6 +322,14 @@ body.kbd #f{display:flex}body.kbd .bar3{display:none}body.kbd .sub{bottom:110px}
     <div class="btns"><button class="pri" id="arT" type="button">Testar resposta</button><button id="arX" type="button">Limpar histórico</button></div>
     <p class="note" id="arTR" hidden></p>
     <p class="note"><b>O que aconteceu com as últimas mensagens</b></p><ul id="arD" class="meml"></ul>
+  </div>
+  <div class="card" id="agCard" hidden><h5>Agenda pelo WhatsApp</h5>
+    <label for="agM">Compromissos que ele combinar</label><select id="agM"><option value="aprovar">Pedir minha aprovação</option><option value="auto">Marcar sozinho</option></select>
+    <label>Meu horário de trabalho</label><div class="hrs"><select id="agI" aria-label="Começa"></select><span>às</span><select id="agF" aria-label="Termina"></select></div>
+    <div class="dias" id="agD"></div>
+    <p class="note">Ele só oferece horários dentro disso e nunca em cima de outro compromisso. No modo aprovação, chega uma notificação com ✅ Confirmar e ❌ Recusar, e ele avisa a pessoa.</p>
+    <p class="note"><b>Compromissos</b></p>
+    <ul id="cpL" class="meml"></ul>
   </div>
 <div class="card" id="ntCard" hidden><h5>Notificações do celular</h5>
     <button type="button" id="nt2" class="tog" aria-pressed="false">Ler minhas notificações</button>
@@ -923,7 +938,7 @@ function briefText(b){const d=new Date(),h=d.getHours(),p=[];
   if(abOn.hora)p.push('São '+horaFala(d)+', '+d.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'})+'.');
   if(abOn.clima&&b.w){const onde=b.w.nome||(geoAddr&&geoAddr.cidade)||'';p.push((onde?'Em '+onde+', ':'Agora ')+'faz '+b.w.agora+' graus, '+b.w.desc+'. Máxima de '+b.w.hoje.max+', com '+b.w.hoje.chuva+'% de chance de chuva.')}
   if(abOn.msg&&NT&&b.ntOn){const n=b.ns.length;p.push(!n?'Nenhuma mensagem importante.':(n===1?'Uma mensagem importante. ':n+' mensagens importantes. ')+b.ns.slice(0,3).map(x=>x.app+(x.title?', '+x.title:'')+': '+x.text.slice(0,90).replace(/[.!?]+$/,'')).join('. ')+'.')}
-  {const r=autoResumo(true);if(r)p.push(r)}
+  {const r=autoResumo(true);if(r)p.push(r);const pd=agPend();if(pd.length)p.push((pd.length===1?'Tem 1 compromisso':'Tem '+pd.length+' compromissos')+' do WhatsApp esperando sua aprovação: '+pd.map(x=>x.titulo).join(', ')+'.')}
   if(abOn.agenda){const a=agendaHoje().filter(x=>x.t);p.push(a.length?'Agenda de hoje: '+a.map(x=>'às '+horaFala(new Date(x.t))+', '+x.txt).join('; ')+'.':'Nada na agenda hoje.')}
   if(abOn.noticias&&b.news&&b.news.length)p.push('Notícias: '+b.news.map(x=>x.title.replace(/[.!?]+$/,'')).join('. ')+'.');
   if(abOn.local&&b.addr&&addrText(b.addr,true))p.push('Você está em '+addrText(b.addr,true)+'.');
@@ -938,6 +953,34 @@ abUI();setTimeout(autoBrief,2600);
 let autoSt={ativo:false,ausente:false,quando:'manual',log:[],temChave:false,leitor:false};
 async function autoCfg(o){if(!NT)return autoSt;try{autoSt=await NT.autoConfig(Object.assign(o||{},autoSt.ativo||(o&&o.ativo)?{groq:gkey,anth:akey,gm:gmodel,am:amodel,ocupado:ocupados()}:{}))}catch(e){logErr('auto',e)}autoUI();return autoSt}
 async function autoRefresh(){if(!NT)return autoSt;try{autoSt=await NT.autoStatus()}catch(e){}autoUI();autoAgenda();return autoSt}
+
+/* ---------- agenda pelo WhatsApp: horário de trabalho, aprovação, painel ---------- */
+const DIAS=['D','S','T','Q','Q','S','S'],DIASN=['domingo','segunda','terça','quarta','quinta','sexta','sábado'];
+(()=>{for(const id of ['agI','agF'])$(id).replaceChildren(...Array.from({length:25},(_,h)=>Object.assign(document.createElement('option'),{value:h,textContent:String(h).padStart(2,'0')+':00'})));
+  $('agD').replaceChildren(...DIAS.map((d,i)=>{const b=document.createElement('button');b.type='button';b.textContent=d;b.dataset.d=i;b.setAttribute('aria-label',DIASN[i]);return b}))})();
+function agExp(){return Object.assign({ini:13,fim:22,dias:[0,1,2,3,4,5,6]},autoSt.expediente||{})}
+function agQuando(t){return new Date(t).toLocaleString('pt-BR',{weekday:'long',day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'})}
+function agUI(){const c=$('agCard');if(!NT){c.hidden=true;return}c.hidden=!autoSt.ativo;const e=agExp();$('agM').value=autoSt.agendaModo||'aprovar';$('agI').value=e.ini;$('agF').value=e.fim;
+  $('agD').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',e.dias.includes(+b.dataset.d)));
+  const cs=(autoSt.compromissos||[]).slice(),now=Date.now(),ord={pendente:0,confirmado:1};
+  const vivos=cs.filter(x=>(x.status==='pendente'||x.status==='confirmado')&&x.t>now-36e5).sort((a,b)=>(ord[a.status]-ord[b.status])||a.t-b.t);
+  const velhos=cs.filter(x=>!vivos.includes(x)).sort((a,b)=>b.criado-a.criado).slice(0,3);
+  $('cpL').replaceChildren(...(vivos.length||velhos.length?[...vivos,...velhos].map(x=>{const li=document.createElement('li');li.className=vivos.includes(x)?x.status:'velho';
+    const b=document.createElement('b');b.textContent=x.titulo;const st=document.createElement('span');st.className='st';st.textContent={pendente:'esperando você',confirmado:'confirmado',recusado:'recusado',cancelado:'desmarcado'}[x.status]||x.status;
+    const q=document.createElement('span');q.className='q';q.textContent=agQuando(x.t)+' · '+x.nome;li.append(b,st,q);
+    if(vivos.includes(x)){const bb=document.createElement('div');bb.className='bb';const mk=(t,a,cls)=>{const k=document.createElement('button');k.type='button';k.textContent=t;if(cls)k.className=cls;k.onclick=()=>agDecidir(x,a);return k};
+      if(x.status==='pendente')bb.append(mk('✅ Confirmar','confirmar','ok'),mk('❌ Recusar','recusar'));else bb.append(mk('Desmarcar','cancelar'));li.appendChild(bb)}
+    return li}):[Object.assign(document.createElement('li'),{className:'e',textContent:'Nenhum compromisso marcado pelo WhatsApp ainda.'})]))}
+async function agDecidir(x,acao){let r={};try{r=await NT.autoDecidir({id:x.id,acao})}catch(e){logErr('agenda',e)}
+  if(acao!=='confirmar'){const alvo=x.t-15*6e4;sched=sched.filter(s=>!(Math.abs(s.t-alvo)<6e4&&/Daqui 15 minutos/.test(s.txt)));sv('sz-ag',sched);drawCfg()}
+  const msg={confirmar:'Confirmado. Avisei '+x.nome+' no WhatsApp ✅',recusar:'Recusado. Avisei '+x.nome+' e pedi outro horário.',cancelar:'Desmarcado. Avisei '+x.nome+'.'}[acao];
+  show(r&&r.r==='sem_whats'?'Feito, mas não consegui avisar '+x.nome+' no WhatsApp. Avise você, chefe.':msg,true);await autoRefresh();ocupSig='';syncOcup()}
+$('agM').addEventListener('change',()=>autoCfg({agendaModo:$('agM').value}));
+const agSave=()=>{const ini=+$('agI').value,fim=+$('agF').value;if(fim<=ini){show('O fim do horário precisa ser depois do começo.',true);agUI();return}
+  const dias=[...$('agD').querySelectorAll('button[aria-pressed=true]')].map(b=>+b.dataset.d);autoCfg({expediente:{ini,fim,dias}})};
+$('agI').addEventListener('change',agSave);$('agF').addEventListener('change',agSave);
+$('agD').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true');if(!$('agD').querySelector('[aria-pressed=true]')){b.setAttribute('aria-pressed','true');return}agSave()});
+function agPend(){return(autoSt.compromissos||[]).filter(x=>x.status==='pendente'&&x.t>Date.now())}
 function ocupados(){return sched.filter(x=>x.t>Date.now()-36e5).map(x=>/^Daqui 15 minutos:/.test(x.txt)?{t:x.t+15*6e4,min:60}:{t:x.t,min:30})}
 let ocupSig='';function syncOcup(){if(!NT||!autoSt.ativo)return;const o=ocupados(),sg=JSON.stringify(o);if(sg===ocupSig)return;ocupSig=sg;NT.autoConfig({ocupado:o}).catch(()=>{})}
 setInterval(syncOcup,30000);
@@ -957,7 +1000,7 @@ function autoUI(){const c=$('arCard');if(!NT){c.hidden=true;return}c.hidden=fals
   $('arC').hidden=!autoSt.ativo;$('arF').value=autoSt.filtro||'todos';
   const TP={familia:'Família',amigo:'Amigo',trabalho:'Trabalho',bloq:'Não responder'},cs=autoSt.contatos||[];
   $('ctL').replaceChildren(...(cs.length?cs.map((c,i)=>{const li=document.createElement('li');const d=document.createElement('span');const b=document.createElement('b');b.textContent=c.nome;const t=document.createElement('span');t.className='tp';t.textContent=TP[c.tipo]||c.tipo;d.append(b,t);const x=document.createElement('button');x.type='button';x.textContent='✕';x.setAttribute('aria-label','Tirar '+c.nome);x.onclick=()=>autoCfg({contatos:cs.filter((_,j)=>j!==i)});li.append(d,x);return li}):[Object.assign(document.createElement('li'),{className:'e',textContent:'Ninguém na lista. Ele responde todos com tom neutro.'})]));
-  $('ausB').hidden=!autoSt.ausente}
+  $('ausB').hidden=!autoSt.ausente;agUI()}
 $('arF').addEventListener('change',()=>{if($('arF').value==='lista'&&!(autoSt.contatos||[]).some(c=>c.tipo!=='bloq'))show('Adicione pelo menos um contato na lista, senão ele não responde ninguém.',true);autoCfg({filtro:$('arF').value})});
 $('ctB').addEventListener('click',()=>{const n=$('ctN').value.trim();if(!n)return;const cs=(autoSt.contatos||[]).filter(c=>norm(c.nome)!==norm(n));cs.push({nome:n.slice(0,60),tipo:$('ctT').value});$('ctN').value='';autoCfg({contatos:cs})});
 async function ctSuggest(){try{const it=await getNotifs(Date.now()-7*864e5);const ns=[...new Set(it.filter(n=>/whatsapp/.test(n.pkg)&&n.title&&!/@|: /.test(n.title)).map(n=>n.title.replace(/\s*\(\d+ [^)]*\)$/,'')))].slice(0,30);$('ctS').replaceChildren(...ns.map(v=>Object.assign(document.createElement('option'),{value:v})))}catch(e){}}
@@ -981,7 +1024,7 @@ async function autoIntent(raw){const q=norm(raw).replace(/[.!?,]/g,'').replace(/
   if(ausOffRe.test(q))return ausenteSet(false);
   if(/^(quem (voce )?respondeu|o que (voce )?respondeu|resumo do modo ausente)/.test(q)){await autoRefresh();const n=(autoSt.log||[]).slice(-5);return n.length?n.map(x=>'Pra '+x.nome+', que disse “'+x.msg+'”, respondi: '+x.resp).join(' '):'Não respondi ninguém ainda.'}
   return null}
-autoRefresh().then(()=>{if(autoSt.ausente)setTimeout(()=>show('Modo ausente ligado. Diga “voltei” pra desligar.',true),1500)});
+autoRefresh().then(()=>{const pd=agPend();if(pd.length)setTimeout(()=>show('📅 '+(pd.length===1?'1 compromisso':pd.length+' compromissos')+' esperando sua aprovação em Configurações > WhatsApp.',true),1500);else if(autoSt.ausente)setTimeout(()=>show('Modo ausente ligado. Diga “voltei” pra desligar.',true),1500)});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)autoRefresh()});
 /* ---------- Tudo funcionando? ---------- */
 async function saude(){let n={};const W=NATIVE?NP.WakeWord:null;if(W){try{n=await W.saude()}catch(e){}}
