@@ -118,6 +118,7 @@ public class NotificacoesPlugin extends Plugin {
             e.putBoolean("ausente", aus);
         }
         if (call.getData().has("quando")) e.putString("quando", call.getString("quando", "manual"));
+        if (call.getData().has("ocupado")) { try { e.putString("ocupado", call.getArray("ocupado").toString()); } catch (Exception ignored) {} }
         if (call.getData().has("filtro")) e.putString("filtro", call.getString("filtro", "todos"));
         if (call.getData().has("contatos")) { try { e.putString("contatos", call.getArray("contatos").toString()); } catch (Exception ignored) {} }
         if (ativo) {
@@ -142,6 +143,7 @@ public class NotificacoesPlugin extends Plugin {
             r.put("ausente", sp.getBoolean("ausente", false));
             r.put("quando", sp.getString("quando", "manual"));
             r.put("filtro", sp.getString("filtro", "todos"));
+            r.put("agenda", new JSArray(sp.getString("agenda", "[]")));
             r.put("contatos", new JSArray(sp.getString("contatos", "[]")));
             r.put("desde", sp.getLong("desde", 0));
             r.put("temChave", !sp.getString("groq", "").isEmpty() || !sp.getString("anth", "").isEmpty());
@@ -169,5 +171,11 @@ public class NotificacoesPlugin extends Plugin {
             o.put("texto", r);
             call.resolve(o);
         }).start();
+    }
+
+    @PluginMethod
+    public void autoAgendaOk(PluginCall call) {
+        getContext().getSharedPreferences(AutoResposta.PREFS, android.content.Context.MODE_PRIVATE).edit().putString("agenda", "[]").apply();
+        call.resolve();
     }
 }

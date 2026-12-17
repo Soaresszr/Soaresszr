@@ -310,7 +310,7 @@ body.kbd #f{display:flex}body.kbd .bar3{display:none}body.kbd .sub{bottom:110px}
       <ul id="ctL" class="meml"></ul>
       <p class="note">⚠️ Mensagem urgente (acidente, hospital, socorro, “me liga”…) faz o celular tocar um alarme e mostrar o aviso na hora, mesmo no silencioso se você liberar o “Não perturbe” pro GOAT.</p>
     </div>
-    <p class="note">Ele responde só conversas individuais (grupos não), de acordo com o que a pessoa escreveu, e toda mensagem começa com “🤖 GOAT, assistente do Renato:”. Não marca compromisso, não promete nada e não passa seus dados. No máximo 6 respostas por pessoa por hora. Diga “GOAT, modo ausente” ou “voltei”.</p>
+    <p class="note">Ele responde só conversas individuais (grupos não), de acordo com o que a pessoa escreveu, A primeira mensagem da conversa começa com “🤖 GOAT, assistente pessoal do Renato!!”, diz que você está ausente e pergunta o assunto; depois ele conversa normal. Pode marcar reunião e compromisso na sua agenda (só em horário livre) e te avisa na hora. Não fala de dinheiro e não passa seus dados. No máximo 6 respostas por pessoa por hora. Diga “GOAT, modo ausente” ou “voltei”.</p>
     <ul id="arL" class="meml"></ul>
     <div class="btns"><button class="pri" id="arT" type="button">Testar resposta</button><button id="arX" type="button">Limpar histórico</button></div>
     <p class="note" id="arTR" hidden></p>
@@ -936,8 +936,16 @@ function autoBrief(){if(abMode==='nunca'||!NATIVE)return;const d=new Date(),h=d.
 abUI();setTimeout(autoBrief,2600);
 /* ---------- resposta automática do WhatsApp (modo ausente) ---------- */
 let autoSt={ativo:false,ausente:false,quando:'manual',log:[],temChave:false,leitor:false};
-async function autoCfg(o){if(!NT)return autoSt;try{autoSt=await NT.autoConfig(Object.assign(o||{},autoSt.ativo||(o&&o.ativo)?{groq:gkey,anth:akey,gm:gmodel,am:amodel}:{}))}catch(e){logErr('auto',e)}autoUI();return autoSt}
-async function autoRefresh(){if(!NT)return autoSt;try{autoSt=await NT.autoStatus()}catch(e){}autoUI();return autoSt}
+async function autoCfg(o){if(!NT)return autoSt;try{autoSt=await NT.autoConfig(Object.assign(o||{},autoSt.ativo||(o&&o.ativo)?{groq:gkey,anth:akey,gm:gmodel,am:amodel,ocupado:ocupados()}:{}))}catch(e){logErr('auto',e)}autoUI();return autoSt}
+async function autoRefresh(){if(!NT)return autoSt;try{autoSt=await NT.autoStatus()}catch(e){}autoUI();autoAgenda();return autoSt}
+function ocupados(){return sched.filter(x=>x.t>Date.now()-36e5).map(x=>/^Daqui 15 minutos:/.test(x.txt)?{t:x.t+15*6e4,min:60}:{t:x.t,min:30})}
+let ocupSig='';function syncOcup(){if(!NT||!autoSt.ativo)return;const o=ocupados(),sg=JSON.stringify(o);if(sg===ocupSig)return;ocupSig=sg;NT.autoConfig({ocupado:o}).catch(()=>{})}
+setInterval(syncOcup,30000);
+async function autoAgenda(){const ag=autoSt.agenda||[];if(!ag.length)return;try{await NT.autoAgendaOk()}catch(e){return}autoSt.agenda=[];
+  for(const c of ag){if(c.t>Date.now())await addSched(c.t-15*6e4,'Daqui 15 minutos: '+c.titulo);
+    const q=new Date(c.t).toLocaleString('pt-BR',{weekday:'long',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'});
+    const m='📅 Marquei pelo WhatsApp: '+c.titulo+', '+q+'.';log(m,'ai');show(m,true);action([{url:calUrl(c.t,c.min||60,c.titulo),label:'Salvar na agenda do celular'}])}
+  ocupSig='';syncOcup()}
 function autoNovos(){const vis=ld('sz-autovisto',0);return(autoSt.log||[]).filter(x=>x.t>vis)}
 function autoResumo(marcar){const n=autoNovos();if(marcar)sv('sz-autovisto',Date.now());if(!n.length)return'';const nomes=[...new Set(n.map(x=>x.nome))];
   const u=[...new Set(n.filter(x=>x.urg).map(x=>x.nome))];return (u.length?'Atenção: '+u.join(' e ')+' mandou mensagem urgente. ':'')+'Enquanto você estava ausente, respondi '+(nomes.length===1?nomes[0]:nomes.slice(0,-1).join(', ')+' e '+nomes.at(-1))+' no WhatsApp.'}
@@ -955,7 +963,7 @@ $('ctB').addEventListener('click',()=>{const n=$('ctN').value.trim();if(!n)retur
 async function ctSuggest(){try{const it=await getNotifs(Date.now()-7*864e5);const ns=[...new Set(it.filter(n=>/whatsapp/.test(n.pkg)&&n.title&&!/@|: /.test(n.title)).map(n=>n.title.replace(/\s*\(\d+ [^)]*\)$/,'')))].slice(0,30);$('ctS').replaceChildren(...ns.map(v=>Object.assign(document.createElement('option'),{value:v})))}catch(e){}}
 if(NT){ctSuggest();try{NT.addListener('urgente',d=>{const m='Chefe, mensagem urgente de '+d.nome+': '+d.texto;show(m,true);log(m,'ai');speak(m)})}catch(e){}}
 $('arT').addEventListener('click',async()=>{const r=$('arTR');r.hidden=false;r.textContent='Testando com “oi, tudo bem?” da Maria…';if(!autoSt.ativo)await autoCfg({ativo:true,ausente:autoSt.ausente});else await autoCfg({});
-  try{const o=await NT.autoTeste();r.textContent=/^ERRO/.test(o.texto)?'Falhou: '+o.texto.slice(6)+'. Confira a chave na aba Assistente.':'Funcionando. Ele responderia: '+o.texto}catch(e){r.textContent='Falhou: '+(e&&e.message||e)}});
+  try{const o=await NT.autoTeste();r.textContent=/^ERRO/.test(o.texto)?'Falhou: '+o.texto.slice(6)+'. Confira a chave na aba Assistente.':'Funcionando. A primeira resposta seria: '+o.texto}catch(e){r.textContent='Falhou: '+(e&&e.message||e)}});
 $('ar2').addEventListener('click',()=>autoCfg(autoSt.ativo?{ativo:false}:{ativo:true,ausente:true}));
 $('aus2').addEventListener('click',()=>autoCfg({ausente:!autoSt.ausente}));
 $('arQ').addEventListener('change',()=>autoCfg({quando:$('arQ').value}));

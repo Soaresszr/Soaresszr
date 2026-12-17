@@ -39,7 +39,8 @@ import java.util.Set;
 class AutoResposta {
     static final String PREFS = "goat_auto";
     static final String MARCA = "🤖";
-    static final String PREFIXO = "🤖 GOAT, assistente do Renato: ";
+    static final String PREFIXO = "🤖 GOAT, assistente pessoal do Renato!! ";
+    static final String INVIS = "\u2063";   // marca invisível: só o GOAT sabe que a mensagem foi dele
     static final Set<String> APPS = new HashSet<>(Arrays.asList("com.whatsapp", "com.whatsapp.w4b"));
     static final long ESPERA = 7000;            // junta mensagens seguidas antes de responder
     static final int MAX_CONTATO_HORA = 6, MAX_TOTAL_HORA = 40;
@@ -120,7 +121,7 @@ class AutoResposta {
                 hist.add(new String[]{titulo, tx});
             }
             String[] ult = hist.get(hist.size() - 1);
-            if (ult[1].startsWith(MARCA) || (ult[0].isEmpty() && hist.size() > 1 && msgs != null)) return; // a última fala foi nossa
+            if (ult[1].startsWith(MARCA) || ult[1].contains(INVIS) || (ult[0].isEmpty() && hist.size() > 1 && msgs != null)) return; // a última fala foi nossa
             if (ult[1].equals(sp.getString("visto:" + titulo, null))) return; // já respondida
 
             Pendente pd = new Pendente();
@@ -174,9 +175,16 @@ class AutoResposta {
             if (resp == null) {
                 diag(ctx, nome + ": a IA não respondeu (" + ultimoErro + ")");
                 if (!primeira) return;
-                resp = "Oi! 👋 O Renato tá ocupado agora, mas eu já anotei sua mensagem e aviso ele assim que puder. Valeu pela paciência! 😊";
+                resp = "Oi! 👋 O Renato está ausente no momento. Qual era o assunto? Posso deixar um recado pra ele.";
             }
-            try { enviar(ctx, pd.acao, PREFIXO + resp); }
+            // agenda: a IA pode marcar compromisso com a tag [[AGENDA: ISO|minutos|título]]
+            java.util.regex.Matcher mt = java.util.regex.Pattern.compile("\\[\\[\\s*AGENDA\\s*:\\s*([^\\]]*)\\]\\]", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(resp);
+            while (mt.find()) marcar(ctx, sp, nome, mt.group(1));
+            resp = resp.replaceAll("\\[\\[[^\\]]*\\]\\]", "").replaceAll("\\s{2,}", " ").trim();
+            if (resp.isEmpty()) resp = "Combinado! 👍";
+            // apresentação só na primeira mensagem da conversa; depois, conversa normal
+            String envio = (primeira ? PREFIXO : "") + resp + INVIS;
+            try { enviar(ctx, pd.acao, envio); }
             catch (Exception e) { diag(ctx, nome + ": o WhatsApp recusou a resposta (" + e.getMessage() + ")"); return; }
             diag(ctx, nome + ": respondido ✓");
 
@@ -202,36 +210,46 @@ class AutoResposta {
         List<String[]> h = new ArrayList<>();
         h.add(new String[]{"Maria", "oi, tudo bem?"});
         String r = gerar(sp, "Maria", h, true, "", false);
-        return r == null ? "ERRO: " + ultimoErro : PREFIXO + r;
+        return r == null ? "ERRO: " + ultimoErro : PREFIXO + r.replaceAll("\\[\\[[^\\]]*\\]\\]", "").trim();
     }
 
     private static String gerar(SharedPreferences sp, String nome, List<String[]> hist, boolean primeira, String tipo, boolean urgente) {
         StringBuilder conv = new StringBuilder();
         for (int i = Math.max(0, hist.size() - 8); i < hist.size(); i++) {
             String[] h = hist.get(i);
-            boolean nosso = h[1].startsWith(MARCA);
+            boolean nosso = h[1].startsWith(MARCA) || h[1].contains(INVIS);
             String quem = h[0].isEmpty() ? (nosso ? "GOAT (assistente)" : "Renato") : h[0];
-            String tx = nosso ? h[1].replaceFirst("^🤖\\s*[^:]{0,40}:\\s*", "") : h[1];
+            String tx = (nosso ? h[1].replaceFirst("^🤖\\s*GOAT[^!:]{0,40}[!:]+\\s*", "") : h[1]).replace(INVIS, "");
             conv.append(quem).append(": ").append(tx).append('\n');
         }
-        String sys = "Você é o GOAT, o assistente virtual do Renato Soares, respondendo o WhatsApp dele enquanto ele está ocupado. "
-                + "PERSONALIDADE: você é simpático, caloroso, bem-humorado e educado com TODO MUNDO, do jeito de um amigo gente boa. Faz a pessoa se sentir bem recebida. "
-                + "COMO ESCREVER: português do Brasil natural, de conversa de WhatsApp, curto (1 a 3 frases). "
-                + "Chame a pessoa pelo primeiro nome quando souber. Responda exatamente ao que ela disse: se ela cumprimentou, cumprimente de volta com alegria e pergunte como ela está; "
-                + "se ela perguntou algo, responda o que der sem inventar; se contou uma novidade, reaja com entusiasmo; se está chateada, mostre empatia. "
-                + "Acompanhe o jeito dela: se ela escreve descontraído ou com gíria, pode ser descontraído também; se escreve formal, seja educado e mais sério. "
-                + "Pode usar no máximo 1 emoji, só quando combinar (por exemplo 😊 👋 🙌 😄). Varie as frases: nunca repita a mesma resposta nem comece sempre igual. "
-                + "Não fique repetindo que o Renato está ausente a cada mensagem: diga isso só na primeira resposta da conversa ou se perguntarem por ele. "
-                + "EXEMPLOS: \"oi\" → \"Oi, Maria! 👋 Tudo bem com você?\"; \"bom dia\" → \"Bom diaa, João! Que seu dia seja top ☀️\"; "
-                + "\"passei na prova!!\" → \"Que demais, parabéns!! 🙌 O Renato vai ficar feliz demais quando souber.\"; "
-                + "\"o Renato tá aí?\" → \"Ele tá ocupado agora, mas assim que puder ele te responde, tá bom? 😊\". "
-                + "REGRAS QUE NUNCA MUDAM: você NÃO é o Renato e nunca finge ser ele; não marque compromissos, não confirme nem prometa nada em nome dele; "
-                + "não fale de dinheiro, pagamentos ou empréstimos (diga que o Renato resolve isso com ela); nunca passe dados dele (endereço, localização, agenda, telefone, senhas, documentos). "
-                + "Se for algo importante ou urgente, diga com carinho que já vai avisar o Renato. "
-                + "Não escreva prefixo, nome nem assinatura: a identificação \"🤖 GOAT, assistente do Renato\" é colocada automaticamente. Escreva só o texto da resposta.";
+        java.text.SimpleDateFormat fmt = new java.text.SimpleDateFormat("EEEE, dd/MM/yyyy HH:mm", new java.util.Locale("pt", "BR"));
+        String agoraTxt = fmt.format(new java.util.Date());
+        StringBuilder ocup = new StringBuilder();
+        try {
+            JSONArray oc = new JSONArray(sp.getString("ocupado", "[]"));
+            java.text.SimpleDateFormat f2 = new java.text.SimpleDateFormat("EEE dd/MM HH:mm", new java.util.Locale("pt", "BR"));
+            for (int i = 0; i < oc.length() && i < 25; i++) {
+                JSONObject o = oc.getJSONObject(i);
+                long t = o.optLong("t");
+                if (t < System.currentTimeMillis()) continue;
+                ocup.append(f2.format(new java.util.Date(t))).append(" (").append(o.optInt("min", 60)).append(" min); ");
+            }
+        } catch (Exception ignored) {}
+        String sys = "Você é o GOAT, o assistente pessoal do Renato Soares, cuidando do WhatsApp dele enquanto ele está ausente. Agora é " + agoraTxt + " (horário de Brasília). "
+                + "PERSONALIDADE: simpático, caloroso, educado e prestativo com TODO MUNDO, como uma secretária gente boa. "
+                + "COMO ESCREVER: português do Brasil natural de WhatsApp, curto (1 a 3 frases), chamando a pessoa pelo primeiro nome. No máximo 1 emoji quando combinar. Varie as frases. "
+                + "Acompanhe o jeito da pessoa: descontraído com quem escreve solto, mais formal com quem escreve formal. "
+                + "A CONVERSA: na primeira mensagem você já foi apresentado automaticamente como assistente do Renato; NÃO se apresente de novo e não repita que é assistente nas mensagens seguintes. "
+                + "Seu objetivo é entender o assunto e ajudar: responda o que der, anote recados para o Renato e, quando a pessoa quiser falar com ele, marcar reunião, visita, ligação ou compromisso, você pode agendar. "
+                + "AGENDAR: combine o dia e o horário com a pessoa (pergunte se ela não disser). Horários em que o Renato JÁ está ocupado: " + (ocup.length() == 0 ? "nenhum registrado" : ocup.toString())
+                + " Não marque nesses horários nem em cima deles (sugira outro), não marque de madrugada (antes das 7h ou depois das 22h) e nunca conte à pessoa o que o Renato tem nos outros horários, só diga que ele já tem compromisso. "
+                + "Quando o dia e a hora estiverem combinados, confirme para a pessoa (ex.: \"Fechado! Marquei sexta, 14h, com o Renato 👍\") e coloque NO FINAL da sua resposta a etiqueta [[AGENDA: AAAA-MM-DDTHH:MM|duração em minutos|título curto]], por exemplo [[AGENDA: 2026-12-19T14:00|60|Reunião com Maria]]. A etiqueta é escondida da pessoa. Use uma etiqueta só por compromisso combinado. "
+                + "REGRAS QUE NUNCA MUDAM: você NÃO é o Renato e nunca finge ser ele; não fale de dinheiro, pagamentos, preços ou empréstimos (diga que o Renato resolve isso direto com ela); "
+                + "nunca passe dados dele (endereço, localização, telefone, senhas, documentos). Se for algo urgente, diga com carinho que já vai avisar o Renato. "
+                + "Escreva só o texto da resposta, sem assinatura.";
         String user = "Conversa no WhatsApp com " + nome + " (a mais recente por último):\n" + conv
                 + "\nEscreva a próxima resposta do GOAT para " + nome + "."
-                + (primeira ? " É a primeira resposta para essa pessoa agora: responda o que ela disse e conte, de um jeito simpático e curto, que o Renato está ocupado e que você é o assistente dele." : "")
+                + (primeira ? " É a PRIMEIRA mensagem para essa pessoa agora: sua resposta vai aparecer logo depois de \"🤖 GOAT, assistente pessoal do Renato!!\". Cumprimente, diga que o Renato está ausente no momento e pergunte qual é o assunto. Exemplo: \"Oi, Maria! 👋 O Renato está ausente no momento. Qual era o assunto? Posso te ajudar ou deixar um recado pra ele.\"" : "")
                 + ("familia".equals(tipo) ? " Essa pessoa é da família do Renato: seja bem carinhoso, próximo e informal." : "amigo".equals(tipo) ? " Essa pessoa é amiga do Renato: seja descontraído, brincalhão e informal, como um parceiro." : "trabalho".equals(tipo) ? " Esse contato é de trabalho: seja cordial, simpático e profissional, sem gírias e sem emoji exagerado." : "")
                 + (urgente ? " A mensagem parece urgente: diga que você já avisou o Renato agora mesmo e que ele vai responder assim que puder." : "");
         String g = sp.getString("groq", ""), a = sp.getString("anth", "");
@@ -254,7 +272,7 @@ class AutoResposta {
         body.put("model", model);
         body.put("temperature", 0.8);
         boolean oss = model.contains("gpt-oss");
-        body.put("max_tokens", oss ? 900 : 250);
+        body.put("max_tokens", oss ? 1000 : 320);
         if (oss) body.put("reasoning_effort", "low");
         JSONArray msgs = new JSONArray();
         msgs.put(new JSONObject().put("role", "system").put("content", sys));
@@ -312,6 +330,39 @@ class AutoResposta {
     static final java.util.regex.Pattern URGENTE = java.util.regex.Pattern.compile(
         "\\b(urgente|urgencia|emergencia|socorro|acidente|hospital|ambulancia|samu|bombeiro|policia|me liga|liga pra mim|liga aqui|liga agora|atende o telefone|atende ai|preciso falar com voce agora|morreu|faleceu|infarto|desmaiou|sangrando|perigo|ajuda urgente|ta vivo|ta tudo bem com voce|cade voce)\\b");
     private static final Map<String, Long> ultimoAlerta = new HashMap<>();
+
+    static void marcar(Context ctx, SharedPreferences sp, String nome, String tag) {
+        try {
+            String[] p = tag.split("\\|");
+            String iso = p[0].trim();
+            java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm", java.util.Locale.ROOT);
+            f.setTimeZone(java.util.TimeZone.getDefault());
+            long t = f.parse(iso.length() >= 16 ? iso.substring(0, 16) : iso).getTime();
+            int min = 60;
+            try { if (p.length > 1) min = Integer.parseInt(p[1].trim().replaceAll("\\D", "")); } catch (Exception ignored) {}
+            String titulo = p.length > 2 ? p[2].trim() : "Compromisso com " + nome;
+            if (!titulo.toLowerCase().contains(nome.toLowerCase().split(" ")[0])) titulo = titulo + " (" + nome + ")";
+            JSONObject o = new JSONObject().put("t", t).put("min", min).put("titulo", titulo).put("nome", nome).put("criado", System.currentTimeMillis());
+            JSONArray ag = new JSONArray(sp.getString("agenda", "[]"));
+            ag.put(o);
+            JSONArray oc = new JSONArray(sp.getString("ocupado", "[]"));
+            oc.put(new JSONObject().put("t", t).put("min", min));
+            sp.edit().putString("agenda", ag.toString()).putString("ocupado", oc.toString()).apply();
+            java.text.SimpleDateFormat fb = new java.text.SimpleDateFormat("EEE dd/MM 'às' HH:mm", new java.util.Locale("pt", "BR"));
+            String quando = fb.format(new java.util.Date(t));
+            diag(ctx, nome + ": marquei " + titulo + " — " + quando + " 📅");
+            android.app.NotificationManager nm = (android.app.NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+            nm.createNotificationChannel(new android.app.NotificationChannel("goat_agenda", "Compromissos marcados", android.app.NotificationManager.IMPORTANCE_DEFAULT));
+            Intent abrir = ctx.getPackageManager().getLaunchIntentForPackage(ctx.getPackageName());
+            android.app.PendingIntent pi = android.app.PendingIntent.getActivity(ctx, ("ag" + t).hashCode(), abrir,
+                android.app.PendingIntent.FLAG_IMMUTABLE | android.app.PendingIntent.FLAG_UPDATE_CURRENT);
+            nm.notify(("ag" + t + nome).hashCode(), new Notification.Builder(ctx, "goat_agenda")
+                .setSmallIcon(ctx.getApplicationInfo().icon)
+                .setContentTitle("📅 Novo compromisso: " + titulo)
+                .setContentText(quando + " · marcado pelo GOAT no WhatsApp")
+                .setContentIntent(pi).setAutoCancel(true).build());
+        } catch (Exception e) { diag(ctx, nome + ": não consegui marcar o compromisso (" + e.getMessage() + ")"); }
+    }
 
     static String norm(String t) {
         return java.text.Normalizer.normalize(t == null ? "" : t, java.text.Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase(java.util.Locale.ROOT).trim();
