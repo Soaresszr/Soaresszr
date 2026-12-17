@@ -139,6 +139,7 @@ public class NotificacoesPlugin extends Plugin {
             r.put("temChave", !sp.getString("groq", "").isEmpty() || !sp.getString("anth", "").isEmpty());
             r.put("log", new JSArray(sp.getString("log", "[]")));
             r.put("leitor", enabled());
+            r.put("diag", new JSArray(sp.getString("diag", "[]")));
             call.resolve(r);
         } catch (Exception e) {
             call.reject(e.getMessage());
@@ -147,7 +148,18 @@ public class NotificacoesPlugin extends Plugin {
 
     @PluginMethod
     public void autoLimpar(PluginCall call) {
-        getContext().getSharedPreferences(AutoResposta.PREFS, android.content.Context.MODE_PRIVATE).edit().putString("log", "[]").apply();
+        getContext().getSharedPreferences(AutoResposta.PREFS, android.content.Context.MODE_PRIVATE).edit().putString("log", "[]").putString("diag", "[]").apply();
         call.resolve();
+    }
+
+    @PluginMethod
+    public void autoTeste(PluginCall call) {
+        final SharedPreferences sp = getContext().getSharedPreferences(AutoResposta.PREFS, android.content.Context.MODE_PRIVATE);
+        new Thread(() -> {
+            String r = AutoResposta.teste(sp);
+            JSObject o = new JSObject();
+            o.put("texto", r);
+            call.resolve(o);
+        }).start();
     }
 }

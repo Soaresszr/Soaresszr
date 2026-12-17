@@ -124,7 +124,7 @@ body.wake .mark i{background:var(--cy);box-shadow:0 0 16px var(--cy);animation:p
 #cfg .tag{font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px;background:rgba(31,139,255,.2);color:var(--cy)}
 #cfg .tag.paid{background:rgba(255,255,255,.1);color:var(--ink)}
 #cfg .stat{flex-direction:row;font-size:14px;background:rgba(31,139,255,.12);border-color:rgba(31,139,255,.35)}
-#cfg .note{font-size:13px}#cfg .note.warn{color:#ffcf6b}#arL li{display:block;line-height:1.4}#arL li b{margin-right:4px}
+#cfg .note{font-size:13px}#cfg .note.warn{color:#ffcf6b}#arL li,#arD li{display:block;line-height:1.4}#cfg h6.sub{margin:14px 0 6px;font-size:13px;color:var(--dim)}#arD li{font-size:13px;color:var(--dim)}#arL li b{margin-right:4px}
 #cfg .tog{display:flex;align-items:center;justify-content:space-between;text-align:left;padding:0 14px;background:rgba(0,0,0,.2)}
 #cfg .tog::after{content:"";flex:none;width:44px;height:26px;border-radius:13px;background:rgba(255,255,255,.15);box-shadow:inset 0 0 0 1px var(--edge);transition:background .2s;
   background-image:radial-gradient(circle at 13px 13px,#fff 9px,transparent 10px)}
@@ -248,7 +248,10 @@ body.wake .mark i{background:var(--cy);box-shadow:0 0 16px var(--cy);animation:p
     <label for="arQ" id="arQL" hidden>Quando responder</label><select id="arQ" hidden><option value="manual">Só no modo ausente</option><option value="tela">Modo ausente ou tela apagada há 10 min</option></select>
     <p class="note warn" id="arAv" hidden></p>
     <p class="note">Ele responde só conversas individuais (grupos não), de acordo com o que a pessoa escreveu, e toda mensagem começa com “🤖 Soares, assistente do Renato:”. Não marca compromisso, não promete nada e não passa seus dados. No máximo 6 respostas por pessoa por hora. Diga “Soares, modo ausente” ou “voltei”.</p>
-    <ul id="arL" class="meml"></ul><div class="btns"><button id="arX" type="button">Limpar histórico</button></div>
+    <ul id="arL" class="meml"></ul>
+    <div class="btns"><button class="pri" id="arT" type="button">Testar resposta</button><button id="arX" type="button">Limpar histórico</button></div>
+    <p class="note" id="arTR" hidden></p>
+    <p class="note"><b>O que aconteceu com as últimas mensagens</b></p><ul id="arD" class="meml"></ul>
   </div>
   <div class="card"><h5>Localização (GPS)</h5>
     <button type="button" id="gps2" class="tog" aria-pressed="true">Localização em tempo real</button>
@@ -843,8 +846,11 @@ function autoUI(){const c=$('arCard');if(!NT){c.hidden=true;return}c.hidden=fals
   $('ar2').setAttribute('aria-pressed',!!autoSt.ativo);$('aus2').setAttribute('aria-pressed',!!autoSt.ausente);$('aus2').hidden=$('arQ').hidden=$('arQL').hidden=!autoSt.ativo;$('arQ').value=autoSt.quando||'manual';
   $('arAv').textContent=!autoSt.ativo?'':!autoSt.leitor?'Ligue “Ler minhas notificações” acima, senão ele não vê as mensagens.':!autoSt.temChave?'Salve a chave do Groq ou do Claude na aba IA.':'';$('arAv').hidden=!$('arAv').textContent;
   const ul=$('arL'),lg=(autoSt.log||[]).slice(-8).reverse();ul.replaceChildren(...(lg.length?lg.map(x=>{const li=document.createElement('li');const b=document.createElement('b');b.textContent=x.nome+' · '+hhmm(x.t);const a=document.createElement('span');a.textContent=' “'+x.msg+'” → '+x.resp;li.append(b,a);return li}):[Object.assign(document.createElement('li'),{className:'e',textContent:'Nenhuma resposta enviada ainda.'})]));
+  const dg=(autoSt.diag||[]).slice(-10).reverse();$('arD').replaceChildren(...(dg.length?dg.map(x=>Object.assign(document.createElement('li'),{textContent:hhmm(x.t)+' · '+x.m})):[Object.assign(document.createElement('li'),{className:'e',textContent:'Nenhuma mensagem do WhatsApp chegou desde que a resposta automática foi ligada.'})]));
   $('ausB').hidden=!autoSt.ausente}
-$('ar2').addEventListener('click',()=>autoCfg({ativo:!autoSt.ativo}));
+$('arT').addEventListener('click',async()=>{const r=$('arTR');r.hidden=false;r.textContent='Testando com a mensagem “oi”…';if(!autoSt.ativo)await autoCfg({ativo:true,ausente:autoSt.ausente});else await autoCfg({});
+  try{const o=await NT.autoTeste();r.textContent=/^ERRO/.test(o.texto)?'Falhou: '+o.texto.slice(6)+'. Confira a chave na aba IA.':'Funcionando. Ele responderia: '+o.texto}catch(e){r.textContent='Falhou: '+(e&&e.message||e)}});
+$('ar2').addEventListener('click',()=>autoCfg(autoSt.ativo?{ativo:false}:{ativo:true,ausente:true}));
 $('aus2').addEventListener('click',()=>autoCfg({ausente:!autoSt.ausente}));
 $('arQ').addEventListener('change',()=>autoCfg({quando:$('arQ').value}));
 $('arX').addEventListener('click',async()=>{try{await NT.autoLimpar()}catch(e){}autoRefresh()});

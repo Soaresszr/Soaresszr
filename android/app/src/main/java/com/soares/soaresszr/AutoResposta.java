@@ -52,6 +52,19 @@ class AutoResposta {
 
     static class Pendente { String nome; Notification.Action acao; List<String[]> hist; String ultimo; }
 
+    static volatile String ultimoErro = "";
+
+    static void diag(Context ctx, String txt) {
+        try {
+            SharedPreferences sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+            JSONArray a = new JSONArray(sp.getString("diag", "[]"));
+            a.put(new JSONObject().put("t", System.currentTimeMillis()).put("m", txt));
+            JSONArray k = new JSONArray();
+            for (int i = Math.max(0, a.length() - 30); i < a.length(); i++) k.put(a.get(i));
+            sp.edit().putString("diag", k.toString()).apply();
+        } catch (Exception ignored) {}
+    }
+
     static boolean ausenteAgora(Context ctx, SharedPreferences sp) {
         if (!sp.getBoolean("ativo", false)) return false;
         if (sp.getBoolean("ausente", false)) return true;
@@ -65,18 +78,21 @@ class AutoResposta {
 
     static void talvez(Context ctx, StatusBarNotification sbn, Notification.Action acao) {
         try {
-            if (acao == null || !APPS.contains(sbn.getPackageName())) return;
+            if (!APPS.contains(sbn.getPackageName())) return;
             SharedPreferences sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-            if (!ausenteAgora(ctx, sp)) return;
-            if (sp.getBoolean("ausente", false) && sbn.getPostTime() < sp.getLong("desde", 0)) return;
+            if (!sp.getBoolean("ativo", false)) return;
             Notification n = sbn.getNotification();
             Bundle ex = n.extras;
-            if (ex.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION, false)) return;
             String titulo = s(ex.getCharSequence(Notification.EXTRA_TITLE)).replaceAll("\\s*\\(\\d+ [^)]*\\)$", "");
+            if (acao == null) { if (!titulo.isEmpty() && !titulo.equalsIgnoreCase("WhatsApp")) diag(ctx, titulo + ": notificação sem a opção Responder"); return; }
+            if (!ausenteAgora(ctx, sp)) { diag(ctx, titulo + ": não respondi, modo ausente desligado"); return; }
+            if (sp.getBoolean("ausente", false) && sbn.getPostTime() < sp.getLong("desde", 0)) return;
             String conv = s(ex.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE));
-            if (!conv.isEmpty() && !conv.equals(titulo)) return;                  // grupo
-            if (titulo.isEmpty() || titulo.contains(" @ ") || titulo.contains(": ")) return; // grupo
-            if (titulo.equalsIgnoreCase("WhatsApp") || titulo.equalsIgnoreCase("Você")) return;
+            boolean grupo;
+            if (ex.containsKey(Notification.EXTRA_IS_GROUP_CONVERSATION)) grupo = ex.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION, false);
+            else grupo = (!conv.isEmpty() && !conv.equals(titulo) && !titulo.startsWith(conv)) || titulo.contains(" @ ");
+            if (grupo) { diag(ctx, (conv.isEmpty() ? titulo : conv) + ": grupo, não respondo"); return; }
+            if (titulo.isEmpty() || titulo.equalsIgnoreCase("WhatsApp") || titulo.equalsIgnoreCase("Você") || titulo.equalsIgnoreCase("WhatsApp Business")) return;
 
             String eu = s(ex.getCharSequence(Notification.EXTRA_SELF_DISPLAY_NAME));
             if (eu.isEmpty() && Build.VERSION.SDK_INT >= 28) {
@@ -104,7 +120,7 @@ class AutoResposta {
                 hist.add(new String[]{titulo, tx});
             }
             String[] ult = hist.get(hist.size() - 1);
-            if (ult[0].isEmpty() || ult[1].startsWith(MARCA)) return;        // a última fala foi nossa
+            if (ult[1].startsWith(MARCA) || (ult[0].isEmpty() && hist.size() > 1 && msgs != null)) return; // a última fala foi nossa
             if (ult[1].equals(sp.getString("visto:" + titulo, null))) return; // já respondida
 
             Pendente pd = new Pendente();
@@ -121,6 +137,7 @@ class AutoResposta {
                 };
                 agendados.put(nome, r);
                 H.postDelayed(r, ESPERA);
+                diag(ctx, nome + ": mensagem recebida, respondendo em instantes…");
             }
         } catch (Exception ignored) {}
     }
@@ -131,7 +148,7 @@ class AutoResposta {
             synchronized (agendados) { pd = ultimos.remove(nome); }
             if (pd == null) return;
             SharedPreferences sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-            if (!ausenteAgora(ctx, sp)) return;
+            if (!ausenteAgora(ctx, sp)) { diag(ctx, nome + ": modo ausente desligou antes de responder"); return; }
             if (pd.ultimo.equals(sp.getString("visto:" + nome, null))) return;
             long agora = System.currentTimeMillis(), desde = sp.getLong("desde", 0);
             JSONArray log = new JSONArray(sp.getString("log", "[]"));
@@ -144,14 +161,17 @@ class AutoResposta {
                 if (agora - t < 3600_000L) { total++; if (mesmo) doContato++; }
                 if (mesmo && t >= desde && agora - t < 6 * 3600_000L) primeira = false;
             }
-            if (doContato >= MAX_CONTATO_HORA || total >= MAX_TOTAL_HORA) return;
+            if (doContato >= MAX_CONTATO_HORA || total >= MAX_TOTAL_HORA) { diag(ctx, nome + ": limite de respostas por hora atingido"); return; }
 
             String resp = gerar(sp, nome, pd.hist, primeira);
             if (resp == null) {
+                diag(ctx, nome + ": a IA não respondeu (" + ultimoErro + ")");
                 if (!primeira) return;
                 resp = "Oi! O Renato está ausente agora, mas vou avisar ele que você mandou mensagem.";
             }
-            enviar(ctx, pd.acao, PREFIXO + resp);
+            try { enviar(ctx, pd.acao, PREFIXO + resp); }
+            catch (Exception e) { diag(ctx, nome + ": o WhatsApp recusou a resposta (" + e.getMessage() + ")"); return; }
+            diag(ctx, nome + ": respondido ✓");
 
             JSONObject o = new JSONObject();
             o.put("t", agora); o.put("nome", nome); o.put("msg", cut(pd.ultimo, 200)); o.put("resp", resp);
@@ -159,7 +179,7 @@ class AutoResposta {
             JSONArray keep = new JSONArray();
             for (int i = Math.max(0, log.length() - 60); i < log.length(); i++) keep.put(log.get(i));
             sp.edit().putString("visto:" + nome, pd.ultimo).putString("log", keep.toString()).apply();
-        } catch (Exception ignored) {}
+        } catch (Exception e) { diag(ctx, nome + ": erro " + e); }
     }
 
     static void enviar(Context ctx, Notification.Action a, String texto) throws Exception {
@@ -169,6 +189,13 @@ class AutoResposta {
         for (RemoteInput ri : ris) b.putCharSequence(ri.getResultKey(), texto);
         RemoteInput.addResultsToIntent(ris, fill, b);
         a.actionIntent.send(ctx, 0, fill);
+    }
+
+    static String teste(SharedPreferences sp) {
+        List<String[]> h = new ArrayList<>();
+        h.add(new String[]{"Teste", "oi"});
+        String r = gerar(sp, "Teste", h, true);
+        return r == null ? "ERRO: " + ultimoErro : PREFIXO + r;
     }
 
     private static String gerar(SharedPreferences sp, String nome, List<String[]> hist, boolean primeira) {
@@ -190,15 +217,16 @@ class AutoResposta {
                 + "\nEscreva a próxima resposta do Soares para " + nome + "."
                 + (primeira ? " É a primeira resposta para essa pessoa agora: além de responder, avise de forma curta que o Renato está ausente." : "");
         String g = sp.getString("groq", ""), a = sp.getString("anth", "");
+        if (g.isEmpty() && a.isEmpty()) { ultimoErro = "nenhuma chave salva no modo automático"; return null; }
         if (!g.isEmpty()) {
             Set<String> modelos = new LinkedHashSet<>(Arrays.asList(sp.getString("gm", ""), "llama-3.3-70b-versatile", "llama-3.1-8b-instant"));
             for (String m : modelos) {
                 if (m.isEmpty()) continue;
-                try { String r = limpar(groq(g, m, sys, user)); if (!r.isEmpty()) return r; } catch (Exception ignored) {}
+                try { String r = limpar(groq(g, m, sys, user)); if (!r.isEmpty()) return r; ultimoErro = "Groq " + m + ": resposta vazia"; } catch (Exception e) { ultimoErro = "Groq " + m + ": " + e.getMessage(); }
             }
         }
         if (!a.isEmpty()) {
-            try { String r = limpar(anth(a, sp.getString("am", "claude-haiku-5-5"), sys, user)); if (!r.isEmpty()) return r; } catch (Exception ignored) {}
+            try { String r = limpar(anth(a, sp.getString("am", "claude-haiku-5-5"), sys, user)); if (!r.isEmpty()) return r; } catch (Exception e) { ultimoErro = "Claude: " + e.getMessage(); }
         }
         return null;
     }
@@ -241,7 +269,11 @@ class AutoResposta {
         if (h2 != null) c.setRequestProperty(h2, v2);
         try (OutputStream os = c.getOutputStream()) { os.write(body.toString().getBytes(StandardCharsets.UTF_8)); }
         int code = c.getResponseCode();
-        if (code / 100 != 2) { c.disconnect(); throw new Exception("http " + code); }
+        if (code / 100 != 2) {
+            String det = "";
+            try (InputStream es = c.getErrorStream()) { if (es != null) { byte[] b = new byte[300]; int n = es.read(b); if (n > 0) det = " " + new String(b, 0, n, StandardCharsets.UTF_8); } } catch (Exception ignored) {}
+            c.disconnect(); throw new Exception("http " + code + det);
+        }
         try (InputStream is = c.getInputStream()) {
             java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
             byte[] buf = new byte[4096];

@@ -80,7 +80,7 @@ public class NotificationService extends NotificationListenerService {
                 if (ri != null && ri.length > 0) { reply = a; break; }
             }
             if (reply != null) { synchronized (respostas) { respostas.put(sbn.getKey(), reply); } o.put("resp", true); }
-            if (reply != null) AutoResposta.talvez(this, sbn, reply);
+            if (AutoResposta.APPS.contains(pkg)) AutoResposta.talvez(this, sbn, reply);
             synchronized (NotificationService.class) {
                 SharedPreferences sp = getSharedPreferences(PREFS, MODE_PRIVATE);
                 JSONArray arr = new JSONArray(sp.getString("items", "[]"));
