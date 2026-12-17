@@ -89,6 +89,12 @@ public class WakeWordPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void pause(PluginCall call) {
+        WakeService.pause();
+        call.resolve();
+    }
+
+    @PluginMethod
     public void resume(PluginCall call) {
         WakeService.resume();
         call.resolve();

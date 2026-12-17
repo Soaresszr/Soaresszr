@@ -82,6 +82,16 @@ public class WakeService extends Service implements RecognitionListener {
         if (s != null) s.main.post(s::listen);
     }
 
+    /** Solta o microfone para o app usar (botão de falar), e volta sozinho depois. */
+    static void pause() {
+        WakeService s = instance;
+        if (s != null) s.main.post(() -> {
+            s.releaseMic();
+            s.main.removeCallbacks(s.safetyResume);
+            s.main.postDelayed(s.safetyResume, 60000);
+        });
+    }
+
     private void listen() {
         main.removeCallbacks(safetyResume);
         if (model == null || speech != null) return;
