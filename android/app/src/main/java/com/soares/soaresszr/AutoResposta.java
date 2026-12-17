@@ -50,7 +50,7 @@ class AutoResposta {
     private static final Map<String, Runnable> agendados = new HashMap<>();
     private static final Map<String, Pendente> ultimos = new HashMap<>();
 
-    static class Pendente { String nome; Notification.Action acao; List<String[]> hist; String ultimo; }
+    static class Pendente { String nome; Notification.Action acao; List<String[]> hist; String ultimo; String tipo = ""; boolean urgente; }
 
     static volatile String ultimoErro = "";
 
@@ -124,7 +124,14 @@ class AutoResposta {
             if (ult[1].equals(sp.getString("visto:" + titulo, null))) return; // já respondida
 
             Pendente pd = new Pendente();
-            pd.nome = titulo; pd.acao = acao; pd.hist = hist; pd.ultimo = ult[1];
+            // mensagem urgente: avisa o chefe na hora, mesmo que o contato não esteja na lista
+            boolean urgente = URGENTE.matcher(norm(ult[1])).find();
+            if (urgente) alertar(ctx, titulo, ult[1]);
+            // lista de contatos
+            String tipo = tipoContato(sp, titulo);
+            if ("bloq".equals(tipo)) { diag(ctx, titulo + ": está em Não responder"); return; }
+            if ("lista".equals(sp.getString("filtro", "todos")) && tipo.isEmpty()) { diag(ctx, titulo + ": fora da sua lista de contatos, não respondi"); return; }
+            pd.nome = titulo; pd.acao = acao; pd.hist = hist; pd.ultimo = ult[1]; pd.tipo = tipo; pd.urgente = urgente;
             final Context app = ctx.getApplicationContext();
             final String nome = titulo;
             synchronized (agendados) {
@@ -163,7 +170,7 @@ class AutoResposta {
             }
             if (doContato >= MAX_CONTATO_HORA || total >= MAX_TOTAL_HORA) { diag(ctx, nome + ": limite de respostas por hora atingido"); return; }
 
-            String resp = gerar(sp, nome, pd.hist, primeira);
+            String resp = gerar(sp, nome, pd.hist, primeira, pd.tipo, pd.urgente);
             if (resp == null) {
                 diag(ctx, nome + ": a IA não respondeu (" + ultimoErro + ")");
                 if (!primeira) return;
@@ -174,7 +181,7 @@ class AutoResposta {
             diag(ctx, nome + ": respondido ✓");
 
             JSONObject o = new JSONObject();
-            o.put("t", agora); o.put("nome", nome); o.put("msg", cut(pd.ultimo, 200)); o.put("resp", resp);
+            o.put("t", agora); o.put("nome", nome); o.put("urg", pd.urgente); o.put("msg", cut(pd.ultimo, 200)); o.put("resp", resp);
             log.put(o);
             JSONArray keep = new JSONArray();
             for (int i = Math.max(0, log.length() - 60); i < log.length(); i++) keep.put(log.get(i));
@@ -194,11 +201,11 @@ class AutoResposta {
     static String teste(SharedPreferences sp) {
         List<String[]> h = new ArrayList<>();
         h.add(new String[]{"Teste", "oi"});
-        String r = gerar(sp, "Teste", h, true);
+        String r = gerar(sp, "Teste", h, true, "", false);
         return r == null ? "ERRO: " + ultimoErro : PREFIXO + r;
     }
 
-    private static String gerar(SharedPreferences sp, String nome, List<String[]> hist, boolean primeira) {
+    private static String gerar(SharedPreferences sp, String nome, List<String[]> hist, boolean primeira, String tipo, boolean urgente) {
         StringBuilder conv = new StringBuilder();
         for (int i = Math.max(0, hist.size() - 8); i < hist.size(); i++) {
             String[] h = hist.get(i);
@@ -215,7 +222,9 @@ class AutoResposta {
                 + "Não escreva prefixo nem assinatura: a identificação de assistente é colocada automaticamente. Escreva só o texto da resposta.";
         String user = "Conversa no WhatsApp com " + nome + " (a mais recente por último):\n" + conv
                 + "\nEscreva a próxima resposta do Soares para " + nome + "."
-                + (primeira ? " É a primeira resposta para essa pessoa agora: além de responder, avise de forma curta que o Renato está ausente." : "");
+                + (primeira ? " É a primeira resposta para essa pessoa agora: além de responder, avise de forma curta que o Renato está ausente." : "")
+                + ("familia".equals(tipo) ? " Essa pessoa é da família do Renato: seja carinhoso e informal." : "amigo".equals(tipo) ? " Essa pessoa é amiga do Renato: seja descontraído e informal." : "trabalho".equals(tipo) ? " Esse contato é de trabalho: seja formal, educado e profissional, sem gírias." : "")
+                + (urgente ? " A mensagem parece urgente: diga que você já avisou o Renato agora mesmo e que ele vai responder assim que puder." : "");
         String g = sp.getString("groq", ""), a = sp.getString("anth", "");
         if (g.isEmpty() && a.isEmpty()) { ultimoErro = "nenhuma chave salva no modo automático"; return null; }
         if (!g.isEmpty()) {
@@ -289,6 +298,64 @@ class AutoResposta {
         r = r.replaceAll("^(?i)(🤖\\s*)?soares[^:]{0,40}:\\s*", "");
         if (r.length() > 1 && r.startsWith("\"") && r.endsWith("\"")) r = r.substring(1, r.length() - 1);
         return cut(r.trim(), 400);
+    }
+
+    static final java.util.regex.Pattern URGENTE = java.util.regex.Pattern.compile(
+        "\\b(urgente|urgencia|emergencia|socorro|acidente|hospital|ambulancia|samu|bombeiro|policia|me liga|liga pra mim|liga aqui|liga agora|atende o telefone|atende ai|preciso falar com voce agora|morreu|faleceu|infarto|desmaiou|sangrando|perigo|ajuda urgente|ta vivo|ta tudo bem com voce|cade voce)\\b");
+    private static final Map<String, Long> ultimoAlerta = new HashMap<>();
+
+    static String norm(String t) {
+        return java.text.Normalizer.normalize(t == null ? "" : t, java.text.Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase(java.util.Locale.ROOT).trim();
+    }
+
+    static String tipoContato(SharedPreferences sp, String nome) {
+        try {
+            String n = norm(nome);
+            JSONArray a = new JSONArray(sp.getString("contatos", "[]"));
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject c = a.getJSONObject(i);
+                String cn = norm(c.optString("nome"));
+                if (!cn.isEmpty() && (n.equals(cn) || n.startsWith(cn + " ") || cn.startsWith(n + " "))) return c.optString("tipo", "amigo");
+            }
+        } catch (Exception ignored) {}
+        return "";
+    }
+
+    static void alertar(Context ctx, String nome, String texto) {
+        try {
+            long agora = System.currentTimeMillis();
+            synchronized (ultimoAlerta) {
+                Long ant = ultimoAlerta.get(nome);
+                if (ant != null && agora - ant < 5 * 60_000L) return;
+                ultimoAlerta.put(nome, agora);
+            }
+            android.app.NotificationManager nm = (android.app.NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+            android.app.NotificationChannel ch = new android.app.NotificationChannel("goat_urgente", "Mensagens urgentes", android.app.NotificationManager.IMPORTANCE_HIGH);
+            ch.setDescription("Avisos do Soares quando chega mensagem urgente no WhatsApp");
+            ch.enableVibration(true);
+            ch.setVibrationPattern(new long[]{0, 600, 300, 600, 300, 600});
+            ch.setBypassDnd(true);
+            ch.setSound(android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_ALARM),
+                new android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_ALARM).setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
+            nm.createNotificationChannel(ch);
+            Intent abrir = ctx.getPackageManager().getLaunchIntentForPackage("com.whatsapp");
+            if (abrir == null) abrir = ctx.getPackageManager().getLaunchIntentForPackage(ctx.getPackageName());
+            android.app.PendingIntent pi = android.app.PendingIntent.getActivity(ctx, nome.hashCode(), abrir,
+                android.app.PendingIntent.FLAG_IMMUTABLE | android.app.PendingIntent.FLAG_UPDATE_CURRENT);
+            Notification n = new Notification.Builder(ctx, "goat_urgente")
+                .setSmallIcon(ctx.getApplicationInfo().icon)
+                .setContentTitle("⚠️ Mensagem urgente de " + nome)
+                .setContentText(texto)
+                .setStyle(new Notification.BigTextStyle().bigText(texto))
+                .setCategory(Notification.CATEGORY_MESSAGE)
+                .setContentIntent(pi)
+                .setAutoCancel(true)
+                .build();
+            nm.notify(("urg" + nome).hashCode(), n);
+            diag(ctx, nome + ": mensagem URGENTE, te avisei ⚠️");
+            NotificacoesPlugin p = NotificacoesPlugin.instance;
+            if (p != null) p.fireUrgente(nome, texto);
+        } catch (Exception e) { diag(ctx, nome + ": não consegui te avisar da urgência (" + e.getMessage() + ")"); }
     }
 
     private static String s(CharSequence c) { return c == null ? "" : c.toString().trim(); }

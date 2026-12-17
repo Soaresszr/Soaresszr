@@ -33,6 +33,10 @@ public class NotificacoesPlugin extends Plugin {
         try { notifyListeners("nova", JSObject.fromJSONObject(o)); } catch (Exception ignored) {}
     }
 
+    void fireUrgente(String nome, String texto) {
+        try { JSObject o = new JSObject(); o.put("nome", nome); o.put("texto", texto); notifyListeners("urgente", o); } catch (Exception ignored) {}
+    }
+
     private boolean enabled() {
         return NotificationManagerCompat.getEnabledListenerPackages(getContext()).contains(getContext().getPackageName());
     }
@@ -114,6 +118,8 @@ public class NotificacoesPlugin extends Plugin {
             e.putBoolean("ausente", aus);
         }
         if (call.getData().has("quando")) e.putString("quando", call.getString("quando", "manual"));
+        if (call.getData().has("filtro")) e.putString("filtro", call.getString("filtro", "todos"));
+        if (call.getData().has("contatos")) { try { e.putString("contatos", call.getArray("contatos").toString()); } catch (Exception ignored) {} }
         if (ativo) {
             // as chaves ficam só na área privada do app, para responder com o app fechado
             if (call.getData().has("groq")) e.putString("groq", call.getString("groq", ""));
@@ -135,6 +141,8 @@ public class NotificacoesPlugin extends Plugin {
             r.put("ativo", sp.getBoolean("ativo", false));
             r.put("ausente", sp.getBoolean("ausente", false));
             r.put("quando", sp.getString("quando", "manual"));
+            r.put("filtro", sp.getString("filtro", "todos"));
+            r.put("contatos", new JSArray(sp.getString("contatos", "[]")));
             r.put("desde", sp.getLong("desde", 0));
             r.put("temChave", !sp.getString("groq", "").isEmpty() || !sp.getString("anth", "").isEmpty());
             r.put("log", new JSArray(sp.getString("log", "[]")));

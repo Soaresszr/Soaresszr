@@ -124,7 +124,7 @@ body.wake .mark i{background:var(--cy);box-shadow:0 0 16px var(--cy);animation:p
 #cfg .tag{font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px;background:rgba(31,139,255,.2);color:var(--cy)}
 #cfg .tag.paid{background:rgba(255,255,255,.1);color:var(--ink)}
 #cfg .stat{flex-direction:row;font-size:14px;background:rgba(31,139,255,.12);border-color:rgba(31,139,255,.35)}
-#cfg .note{font-size:13px}#cfg .note.warn{color:#ffcf6b}#arL li,#arD li{display:block;line-height:1.4}#cfg h6.sub{margin:14px 0 6px;font-size:13px;color:var(--dim)}#arD li{font-size:13px;color:var(--dim)}#arL li b{margin-right:4px}
+#cfg .note{font-size:13px}#cfg .note.warn{color:#ffcf6b}#arL li,#arD li{display:block;line-height:1.4}#cfg .ctAdd{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}#cfg .ctAdd input{width:100%;flex:1 1 100%;min-width:0;margin:0}#cfg .ctAdd select{width:auto;flex:1;min-width:0;margin:0}#cfg .ctAdd button{width:56px;height:48px;flex:none;background:var(--cy);color:#fff;border-radius:12px;border:0;font:800 20px Manrope,sans-serif}#ctL li{display:flex;justify-content:space-between;align-items:center;gap:8px}#ctL li button{border:0;background:transparent;color:var(--dim);font-size:16px;cursor:pointer;width:36px;height:36px}#ctL .tp{color:var(--cy);font-size:13px;margin-left:6px}#cfg h6.sub{margin:14px 0 6px;font-size:13px;color:var(--dim)}#arD li{font-size:13px;color:var(--dim)}#arL li b{margin-right:4px}
 #cfg .tog{display:flex;align-items:center;justify-content:space-between;text-align:left;padding:0 14px;background:rgba(0,0,0,.2)}
 #cfg .tog::after{content:"";flex:none;width:44px;height:26px;border-radius:13px;background:rgba(255,255,255,.15);box-shadow:inset 0 0 0 1px var(--edge);transition:background .2s;
   background-image:radial-gradient(circle at 13px 13px,#fff 9px,transparent 10px)}
@@ -247,6 +247,13 @@ body.wake .mark i{background:var(--cy);box-shadow:0 0 16px var(--cy);animation:p
     <button type="button" id="aus2" class="tog" aria-pressed="false" hidden>Estou ausente agora</button>
     <label for="arQ" id="arQL" hidden>Quando responder</label><select id="arQ" hidden><option value="manual">Só no modo ausente</option><option value="tela">Modo ausente ou tela apagada há 10 min</option></select>
     <p class="note warn" id="arAv" hidden></p>
+    <div id="arC" hidden>
+      <label for="arF">Quem ele responde</label><select id="arF"><option value="todos">Todos os contatos</option><option value="lista">Só os contatos da minha lista</option></select>
+      <p class="note">Sua lista: escolha o jeito de falar com cada um, ou “Não responder”.</p>
+      <div class="ctAdd"><input id="ctN" list="ctS" placeholder="Nome igual no WhatsApp" autocomplete="off"><datalist id="ctS"></datalist><select id="ctT"><option value="familia">Família</option><option value="amigo">Amigo</option><option value="trabalho">Trabalho</option><option value="bloq">Não responder</option></select><button type="button" id="ctB" class="pri">+</button></div>
+      <ul id="ctL" class="meml"></ul>
+      <p class="note">⚠️ Mensagem urgente (acidente, hospital, socorro, “me liga”…) faz o celular tocar um alarme e mostrar o aviso na hora, mesmo no silencioso se você liberar o “Não perturbe” pro GOAT.</p>
+    </div>
     <p class="note">Ele responde só conversas individuais (grupos não), de acordo com o que a pessoa escreveu, e toda mensagem começa com “🤖 Soares, assistente do Renato:”. Não marca compromisso, não promete nada e não passa seus dados. No máximo 6 respostas por pessoa por hora. Diga “Soares, modo ausente” ou “voltei”.</p>
     <ul id="arL" class="meml"></ul>
     <div class="btns"><button class="pri" id="arT" type="button">Testar resposta</button><button id="arX" type="button">Limpar histórico</button></div>
@@ -841,13 +848,20 @@ async function autoCfg(o){if(!NT)return autoSt;try{autoSt=await NT.autoConfig(Ob
 async function autoRefresh(){if(!NT)return autoSt;try{autoSt=await NT.autoStatus()}catch(e){}autoUI();return autoSt}
 function autoNovos(){const vis=ld('sz-autovisto',0);return(autoSt.log||[]).filter(x=>x.t>vis)}
 function autoResumo(marcar){const n=autoNovos();if(marcar)sv('sz-autovisto',Date.now());if(!n.length)return'';const nomes=[...new Set(n.map(x=>x.nome))];
-  return 'Enquanto você estava ausente, respondi '+(nomes.length===1?nomes[0]:nomes.slice(0,-1).join(', ')+' e '+nomes.at(-1))+' no WhatsApp.'}
+  const u=[...new Set(n.filter(x=>x.urg).map(x=>x.nome))];return (u.length?'Atenção: '+u.join(' e ')+' mandou mensagem urgente. ':'')+'Enquanto você estava ausente, respondi '+(nomes.length===1?nomes[0]:nomes.slice(0,-1).join(', ')+' e '+nomes.at(-1))+' no WhatsApp.'}
 function autoUI(){const c=$('arCard');if(!NT){c.hidden=true;return}c.hidden=false;
   $('ar2').setAttribute('aria-pressed',!!autoSt.ativo);$('aus2').setAttribute('aria-pressed',!!autoSt.ausente);$('aus2').hidden=$('arQ').hidden=$('arQL').hidden=!autoSt.ativo;$('arQ').value=autoSt.quando||'manual';
   $('arAv').textContent=!autoSt.ativo?'':!autoSt.leitor?'Ligue “Ler minhas notificações” acima, senão ele não vê as mensagens.':!autoSt.temChave?'Salve a chave do Groq ou do Claude na aba IA.':'';$('arAv').hidden=!$('arAv').textContent;
   const ul=$('arL'),lg=(autoSt.log||[]).slice(-8).reverse();ul.replaceChildren(...(lg.length?lg.map(x=>{const li=document.createElement('li');const b=document.createElement('b');b.textContent=x.nome+' · '+hhmm(x.t);const a=document.createElement('span');a.textContent=' “'+x.msg+'” → '+x.resp;li.append(b,a);return li}):[Object.assign(document.createElement('li'),{className:'e',textContent:'Nenhuma resposta enviada ainda.'})]));
   const dg=(autoSt.diag||[]).slice(-10).reverse();$('arD').replaceChildren(...(dg.length?dg.map(x=>Object.assign(document.createElement('li'),{textContent:hhmm(x.t)+' · '+x.m})):[Object.assign(document.createElement('li'),{className:'e',textContent:'Nenhuma mensagem do WhatsApp chegou desde que a resposta automática foi ligada.'})]));
+  $('arC').hidden=!autoSt.ativo;$('arF').value=autoSt.filtro||'todos';
+  const TP={familia:'Família',amigo:'Amigo',trabalho:'Trabalho',bloq:'Não responder'},cs=autoSt.contatos||[];
+  $('ctL').replaceChildren(...(cs.length?cs.map((c,i)=>{const li=document.createElement('li');const d=document.createElement('span');const b=document.createElement('b');b.textContent=c.nome;const t=document.createElement('span');t.className='tp';t.textContent=TP[c.tipo]||c.tipo;d.append(b,t);const x=document.createElement('button');x.type='button';x.textContent='✕';x.setAttribute('aria-label','Tirar '+c.nome);x.onclick=()=>autoCfg({contatos:cs.filter((_,j)=>j!==i)});li.append(d,x);return li}):[Object.assign(document.createElement('li'),{className:'e',textContent:'Ninguém na lista. Ele responde todos com tom neutro.'})]));
   $('ausB').hidden=!autoSt.ausente}
+$('arF').addEventListener('change',()=>{if($('arF').value==='lista'&&!(autoSt.contatos||[]).some(c=>c.tipo!=='bloq'))show('Adicione pelo menos um contato na lista, senão ele não responde ninguém.',true);autoCfg({filtro:$('arF').value})});
+$('ctB').addEventListener('click',()=>{const n=$('ctN').value.trim();if(!n)return;const cs=(autoSt.contatos||[]).filter(c=>norm(c.nome)!==norm(n));cs.push({nome:n.slice(0,60),tipo:$('ctT').value});$('ctN').value='';autoCfg({contatos:cs})});
+async function ctSuggest(){try{const it=await getNotifs(Date.now()-7*864e5);const ns=[...new Set(it.filter(n=>/whatsapp/.test(n.pkg)&&n.title&&!/@|: /.test(n.title)).map(n=>n.title.replace(/\s*\(\d+ [^)]*\)$/,'')))].slice(0,30);$('ctS').replaceChildren(...ns.map(v=>Object.assign(document.createElement('option'),{value:v})))}catch(e){}}
+if(NT){ctSuggest();try{NT.addListener('urgente',d=>{const m='Chefe, mensagem urgente de '+d.nome+': '+d.texto;show(m,true);log(m,'ai');speak(m)})}catch(e){}}
 $('arT').addEventListener('click',async()=>{const r=$('arTR');r.hidden=false;r.textContent='Testando com a mensagem “oi”…';if(!autoSt.ativo)await autoCfg({ativo:true,ausente:autoSt.ausente});else await autoCfg({});
   try{const o=await NT.autoTeste();r.textContent=/^ERRO/.test(o.texto)?'Falhou: '+o.texto.slice(6)+'. Confira a chave na aba IA.':'Funcionando. Ele responderia: '+o.texto}catch(e){r.textContent='Falhou: '+(e&&e.message||e)}});
 $('ar2').addEventListener('click',()=>autoCfg(autoSt.ativo?{ativo:false}:{ativo:true,ausente:true}));
