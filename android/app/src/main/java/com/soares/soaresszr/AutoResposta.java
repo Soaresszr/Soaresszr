@@ -39,7 +39,7 @@ import java.util.Set;
 class AutoResposta {
     static final String PREFS = "goat_auto";
     static final String MARCA = "🤖";
-    static final String PREFIXO = "🤖 Soares, assistente do Renato: ";
+    static final String PREFIXO = "🤖 GOAT, assistente do Renato: ";
     static final Set<String> APPS = new HashSet<>(Arrays.asList("com.whatsapp", "com.whatsapp.w4b"));
     static final long ESPERA = 7000;            // junta mensagens seguidas antes de responder
     static final int MAX_CONTATO_HORA = 6, MAX_TOTAL_HORA = 40;
@@ -210,18 +210,18 @@ class AutoResposta {
         for (int i = Math.max(0, hist.size() - 8); i < hist.size(); i++) {
             String[] h = hist.get(i);
             boolean nosso = h[1].startsWith(MARCA);
-            String quem = h[0].isEmpty() ? (nosso ? "Soares (assistente)" : "Renato") : h[0];
-            String tx = h[1].startsWith(PREFIXO) ? h[1].substring(PREFIXO.length()) : h[1];
+            String quem = h[0].isEmpty() ? (nosso ? "GOAT (assistente)" : "Renato") : h[0];
+            String tx = nosso ? h[1].replaceFirst("^🤖\\s*[^:]{0,40}:\\s*", "") : h[1];
             conv.append(quem).append(": ").append(tx).append('\n');
         }
-        String sys = "Você é o Soares, assistente virtual do Renato Soares. O Renato está ausente agora e você responde por ele as mensagens do WhatsApp. "
+        String sys = "Você é o GOAT, assistente virtual do Renato Soares. O Renato está ausente agora e você responde por ele as mensagens do WhatsApp. "
                 + "Responda de acordo com o que a pessoa escreveu, de forma natural, educada e curta (1 ou 2 frases), em português do Brasil. "
                 + "Exemplo: se ela mandar \"oi\", responda algo como \"Oi, tudo bem?\". Se ela perguntar algo, responda o que fizer sentido sem inventar fatos. "
                 + "Você NÃO é o Renato e nunca finge ser ele. Não marque compromissos, não confirme nem prometa nada em nome dele, não fale de dinheiro, "
                 + "e nunca passe dados pessoais dele (endereço, localização, agenda, telefone, senhas). Se for algo importante ou urgente, diga que vai avisar o Renato assim que ele voltar. "
                 + "Não escreva prefixo nem assinatura: a identificação de assistente é colocada automaticamente. Escreva só o texto da resposta.";
         String user = "Conversa no WhatsApp com " + nome + " (a mais recente por último):\n" + conv
-                + "\nEscreva a próxima resposta do Soares para " + nome + "."
+                + "\nEscreva a próxima resposta do GOAT para " + nome + "."
                 + (primeira ? " É a primeira resposta para essa pessoa agora: além de responder, avise de forma curta que o Renato está ausente." : "")
                 + ("familia".equals(tipo) ? " Essa pessoa é da família do Renato: seja carinhoso e informal." : "amigo".equals(tipo) ? " Essa pessoa é amiga do Renato: seja descontraído e informal." : "trabalho".equals(tipo) ? " Esse contato é de trabalho: seja formal, educado e profissional, sem gírias." : "")
                 + (urgente ? " A mensagem parece urgente: diga que você já avisou o Renato agora mesmo e que ele vai responder assim que puder." : "");
@@ -295,7 +295,7 @@ class AutoResposta {
     private static String limpar(String r) {
         if (r == null) return "";
         r = r.replaceAll("(?s)<think>.*?</think>", "").trim();
-        r = r.replaceAll("^(?i)(🤖\\s*)?soares[^:]{0,40}:\\s*", "");
+        r = r.replaceAll("^(?i)(🤖\\s*)?(soares|goat)[^:]{0,40}:\\s*", "");
         if (r.length() > 1 && r.startsWith("\"") && r.endsWith("\"")) r = r.substring(1, r.length() - 1);
         return cut(r.trim(), 400);
     }
@@ -331,7 +331,7 @@ class AutoResposta {
             }
             android.app.NotificationManager nm = (android.app.NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
             android.app.NotificationChannel ch = new android.app.NotificationChannel("goat_urgente", "Mensagens urgentes", android.app.NotificationManager.IMPORTANCE_HIGH);
-            ch.setDescription("Avisos do Soares quando chega mensagem urgente no WhatsApp");
+            ch.setDescription("Avisos do GOAT quando chega mensagem urgente no WhatsApp");
             ch.enableVibration(true);
             ch.setVibrationPattern(new long[]{0, 600, 300, 600, 300, 600});
             ch.setBypassDnd(true);

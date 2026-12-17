@@ -35,7 +35,7 @@ public class WakeService extends Service implements RecognitionListener {
     private static final String TAG = "SoaresWake";
     private static final String CHANNEL = "soares_escuta";
     private static final int NOTIF_ID = 4711;
-    private static final Pattern WAKE = Pattern.compile("\\b(soares|suares|soaris|soarez|soars|soar es)\\b");
+    private static final Pattern WAKE = Pattern.compile("\\b(soares|suares|soaris|soarez|soars|soar es|goat|gout|gote|goti|gotti|goats)\\b");
 
     static volatile boolean running = false;
     static volatile boolean pendingWake = false;
@@ -52,7 +52,7 @@ public class WakeService extends Service implements RecognitionListener {
         instance = this;
         running = true;
         createChannel();
-        Notification n = buildNotification("Ouvindo… diga “Soares”");
+        Notification n = buildNotification("Ouvindo… diga “GOAT” ou “Soares”");
         if (Build.VERSION.SDK_INT >= 29) {
             startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
         } else {
@@ -167,7 +167,7 @@ public class WakeService extends Service implements RecognitionListener {
     private void createChannel() {
         if (Build.VERSION.SDK_INT >= 26) {
             NotificationChannel c = new NotificationChannel(CHANNEL, "GOAT ouvindo", NotificationManager.IMPORTANCE_HIGH);
-            c.setDescription("Mostra quando o GOAT está ouvindo a palavra Soares");
+            c.setDescription("Mostra quando o GOAT está ouvindo o próprio nome");
             c.setSound(null, null);
             NotificationManager nm = getSystemService(NotificationManager.class);
             if (nm != null) nm.createNotificationChannel(c);

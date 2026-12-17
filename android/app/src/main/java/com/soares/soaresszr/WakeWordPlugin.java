@@ -116,6 +116,66 @@ public class WakeWordPlugin extends Plugin {
         call.resolve();
     }
 
+    // ---------- "Tudo funcionando?" ----------
+    private boolean perm(String p) {
+        return ContextCompat.checkSelfPermission(getContext(), p) == android.content.pm.PackageManager.PERMISSION_GRANTED;
+    }
+
+    @PluginMethod
+    public void saude(PluginCall call) {
+        android.content.Context c = getContext();
+        JSObject o = new JSObject();
+        o.put("mic", perm(Manifest.permission.RECORD_AUDIO));
+        boolean notif = Build.VERSION.SDK_INT < 33 || perm("android.permission.POST_NOTIFICATIONS");
+        try { notif = notif && androidx.core.app.NotificationManagerCompat.from(c).areNotificationsEnabled(); } catch (Exception ignored) {}
+        o.put("notif", notif);
+        String lst = Settings.Secure.getString(c.getContentResolver(), "enabled_notification_listeners");
+        o.put("leitor", lst != null && lst.contains(c.getPackageName()));
+        boolean asst = false;
+        try {
+            if (Build.VERSION.SDK_INT >= 29) {
+                android.app.role.RoleManager rm = c.getSystemService(android.app.role.RoleManager.class);
+                asst = rm != null && rm.isRoleHeld(android.app.role.RoleManager.ROLE_ASSISTANT);
+            }
+        } catch (Exception ignored) {}
+        o.put("assistente", asst);
+        boolean bat = false;
+        try {
+            android.os.PowerManager pm = (android.os.PowerManager) c.getSystemService(android.content.Context.POWER_SERVICE);
+            bat = pm != null && pm.isIgnoringBatteryOptimizations(c.getPackageName());
+        } catch (Exception ignored) {}
+        o.put("bateria", bat);
+        o.put("local", perm(Manifest.permission.ACCESS_FINE_LOCATION) || perm(Manifest.permission.ACCESS_COARSE_LOCATION));
+        o.put("sobrepor", Settings.canDrawOverlays(c));
+        o.put("escuta", WakeService.running);
+        call.resolve(o);
+    }
+
+    @PluginMethod
+    public void resolver(PluginCall call) {
+        android.content.Context c = getContext();
+        String item = call.getString("item", "");
+        Uri pkg = Uri.parse("package:" + c.getPackageName());
+        Intent i;
+        switch (item) {
+            case "leitor": i = new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS); break;
+            case "assistente": i = new Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS); break;
+            case "bateria": i = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkg); break;
+            case "sobrepor": i = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, pkg); break;
+            default: i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg);
+        }
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try { c.startActivity(i); }
+        catch (Exception e) {
+            try {
+                Intent d = "bateria".equals(item) ? new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS) : new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg);
+                d.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                c.startActivity(d);
+            } catch (Exception ignored) {}
+        }
+        call.resolve();
+    }
+
     @PluginMethod
     public void btFim(PluginCall call) {
         BtAudio.desligar(getContext());
