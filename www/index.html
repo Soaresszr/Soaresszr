@@ -926,7 +926,7 @@ $('arF').addEventListener('change',()=>{if($('arF').value==='lista'&&!(autoSt.co
 $('ctB').addEventListener('click',()=>{const n=$('ctN').value.trim();if(!n)return;const cs=(autoSt.contatos||[]).filter(c=>norm(c.nome)!==norm(n));cs.push({nome:n.slice(0,60),tipo:$('ctT').value});$('ctN').value='';autoCfg({contatos:cs})});
 async function ctSuggest(){try{const it=await getNotifs(Date.now()-7*864e5);const ns=[...new Set(it.filter(n=>/whatsapp/.test(n.pkg)&&n.title&&!/@|: /.test(n.title)).map(n=>n.title.replace(/\s*\(\d+ [^)]*\)$/,'')))].slice(0,30);$('ctS').replaceChildren(...ns.map(v=>Object.assign(document.createElement('option'),{value:v})))}catch(e){}}
 if(NT){ctSuggest();try{NT.addListener('urgente',d=>{const m='Chefe, mensagem urgente de '+d.nome+': '+d.texto;show(m,true);log(m,'ai');speak(m)})}catch(e){}}
-$('arT').addEventListener('click',async()=>{const r=$('arTR');r.hidden=false;r.textContent='Testando com a mensagem “oi”…';if(!autoSt.ativo)await autoCfg({ativo:true,ausente:autoSt.ausente});else await autoCfg({});
+$('arT').addEventListener('click',async()=>{const r=$('arTR');r.hidden=false;r.textContent='Testando com “oi, tudo bem?” da Maria…';if(!autoSt.ativo)await autoCfg({ativo:true,ausente:autoSt.ausente});else await autoCfg({});
   try{const o=await NT.autoTeste();r.textContent=/^ERRO/.test(o.texto)?'Falhou: '+o.texto.slice(6)+'. Confira a chave na aba Assistente.':'Funcionando. Ele responderia: '+o.texto}catch(e){r.textContent='Falhou: '+(e&&e.message||e)}});
 $('ar2').addEventListener('click',()=>autoCfg(autoSt.ativo?{ativo:false}:{ativo:true,ausente:true}));
 $('aus2').addEventListener('click',()=>autoCfg({ausente:!autoSt.ausente}));

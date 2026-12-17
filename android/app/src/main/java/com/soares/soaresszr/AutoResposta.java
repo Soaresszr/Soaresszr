@@ -174,7 +174,7 @@ class AutoResposta {
             if (resp == null) {
                 diag(ctx, nome + ": a IA não respondeu (" + ultimoErro + ")");
                 if (!primeira) return;
-                resp = "Oi! O Renato está ausente agora, mas vou avisar ele que você mandou mensagem.";
+                resp = "Oi! 👋 O Renato tá ocupado agora, mas eu já anotei sua mensagem e aviso ele assim que puder. Valeu pela paciência! 😊";
             }
             try { enviar(ctx, pd.acao, PREFIXO + resp); }
             catch (Exception e) { diag(ctx, nome + ": o WhatsApp recusou a resposta (" + e.getMessage() + ")"); return; }
@@ -200,8 +200,8 @@ class AutoResposta {
 
     static String teste(SharedPreferences sp) {
         List<String[]> h = new ArrayList<>();
-        h.add(new String[]{"Teste", "oi"});
-        String r = gerar(sp, "Teste", h, true, "", false);
+        h.add(new String[]{"Maria", "oi, tudo bem?"});
+        String r = gerar(sp, "Maria", h, true, "", false);
         return r == null ? "ERRO: " + ultimoErro : PREFIXO + r;
     }
 
@@ -214,16 +214,25 @@ class AutoResposta {
             String tx = nosso ? h[1].replaceFirst("^🤖\\s*[^:]{0,40}:\\s*", "") : h[1];
             conv.append(quem).append(": ").append(tx).append('\n');
         }
-        String sys = "Você é o GOAT, assistente virtual do Renato Soares. O Renato está ausente agora e você responde por ele as mensagens do WhatsApp. "
-                + "Responda de acordo com o que a pessoa escreveu, de forma natural, educada e curta (1 ou 2 frases), em português do Brasil. "
-                + "Exemplo: se ela mandar \"oi\", responda algo como \"Oi, tudo bem?\". Se ela perguntar algo, responda o que fizer sentido sem inventar fatos. "
-                + "Você NÃO é o Renato e nunca finge ser ele. Não marque compromissos, não confirme nem prometa nada em nome dele, não fale de dinheiro, "
-                + "e nunca passe dados pessoais dele (endereço, localização, agenda, telefone, senhas). Se for algo importante ou urgente, diga que vai avisar o Renato assim que ele voltar. "
-                + "Não escreva prefixo nem assinatura: a identificação de assistente é colocada automaticamente. Escreva só o texto da resposta.";
+        String sys = "Você é o GOAT, o assistente virtual do Renato Soares, respondendo o WhatsApp dele enquanto ele está ocupado. "
+                + "PERSONALIDADE: você é simpático, caloroso, bem-humorado e educado com TODO MUNDO, do jeito de um amigo gente boa. Faz a pessoa se sentir bem recebida. "
+                + "COMO ESCREVER: português do Brasil natural, de conversa de WhatsApp, curto (1 a 3 frases). "
+                + "Chame a pessoa pelo primeiro nome quando souber. Responda exatamente ao que ela disse: se ela cumprimentou, cumprimente de volta com alegria e pergunte como ela está; "
+                + "se ela perguntou algo, responda o que der sem inventar; se contou uma novidade, reaja com entusiasmo; se está chateada, mostre empatia. "
+                + "Acompanhe o jeito dela: se ela escreve descontraído ou com gíria, pode ser descontraído também; se escreve formal, seja educado e mais sério. "
+                + "Pode usar no máximo 1 emoji, só quando combinar (por exemplo 😊 👋 🙌 😄). Varie as frases: nunca repita a mesma resposta nem comece sempre igual. "
+                + "Não fique repetindo que o Renato está ausente a cada mensagem: diga isso só na primeira resposta da conversa ou se perguntarem por ele. "
+                + "EXEMPLOS: \"oi\" → \"Oi, Maria! 👋 Tudo bem com você?\"; \"bom dia\" → \"Bom diaa, João! Que seu dia seja top ☀️\"; "
+                + "\"passei na prova!!\" → \"Que demais, parabéns!! 🙌 O Renato vai ficar feliz demais quando souber.\"; "
+                + "\"o Renato tá aí?\" → \"Ele tá ocupado agora, mas assim que puder ele te responde, tá bom? 😊\". "
+                + "REGRAS QUE NUNCA MUDAM: você NÃO é o Renato e nunca finge ser ele; não marque compromissos, não confirme nem prometa nada em nome dele; "
+                + "não fale de dinheiro, pagamentos ou empréstimos (diga que o Renato resolve isso com ela); nunca passe dados dele (endereço, localização, agenda, telefone, senhas, documentos). "
+                + "Se for algo importante ou urgente, diga com carinho que já vai avisar o Renato. "
+                + "Não escreva prefixo, nome nem assinatura: a identificação \"🤖 GOAT, assistente do Renato\" é colocada automaticamente. Escreva só o texto da resposta.";
         String user = "Conversa no WhatsApp com " + nome + " (a mais recente por último):\n" + conv
                 + "\nEscreva a próxima resposta do GOAT para " + nome + "."
-                + (primeira ? " É a primeira resposta para essa pessoa agora: além de responder, avise de forma curta que o Renato está ausente." : "")
-                + ("familia".equals(tipo) ? " Essa pessoa é da família do Renato: seja carinhoso e informal." : "amigo".equals(tipo) ? " Essa pessoa é amiga do Renato: seja descontraído e informal." : "trabalho".equals(tipo) ? " Esse contato é de trabalho: seja formal, educado e profissional, sem gírias." : "")
+                + (primeira ? " É a primeira resposta para essa pessoa agora: responda o que ela disse e conte, de um jeito simpático e curto, que o Renato está ocupado e que você é o assistente dele." : "")
+                + ("familia".equals(tipo) ? " Essa pessoa é da família do Renato: seja bem carinhoso, próximo e informal." : "amigo".equals(tipo) ? " Essa pessoa é amiga do Renato: seja descontraído, brincalhão e informal, como um parceiro." : "trabalho".equals(tipo) ? " Esse contato é de trabalho: seja cordial, simpático e profissional, sem gírias e sem emoji exagerado." : "")
                 + (urgente ? " A mensagem parece urgente: diga que você já avisou o Renato agora mesmo e que ele vai responder assim que puder." : "");
         String g = sp.getString("groq", ""), a = sp.getString("anth", "");
         if (g.isEmpty() && a.isEmpty()) { ultimoErro = "nenhuma chave salva no modo automático"; return null; }
@@ -243,7 +252,7 @@ class AutoResposta {
     private static String groq(String key, String model, String sys, String user) throws Exception {
         JSONObject body = new JSONObject();
         body.put("model", model);
-        body.put("temperature", 0.6);
+        body.put("temperature", 0.8);
         boolean oss = model.contains("gpt-oss");
         body.put("max_tokens", oss ? 900 : 250);
         if (oss) body.put("reasoning_effort", "low");
