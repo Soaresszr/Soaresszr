@@ -17,8 +17,8 @@ import java.util.List;
 class BtAudio {
     static volatile boolean ativo = false;
     private static final Handler H = new Handler(Looper.getMainLooper());
-    private static final Runnable FIM = () -> { if (ctxApp != null) desligar(ctxApp); };
     private static Context ctxApp;
+    private static final Runnable FIM = () -> { if (ctxApp != null) desligar(ctxApp); };
 
     static void ligar(Context ctx) {
         try {
