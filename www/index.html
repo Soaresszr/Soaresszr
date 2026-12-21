@@ -268,6 +268,15 @@ body.kbd #f{display:flex}body.kbd .bar3{display:none}body.kbd .sub{bottom:110px}
     <label for="ak">Claude</label><input id="ak" type="password" placeholder="Cole a chave" autocomplete="off" spellcheck="false">
     <div class="btns"><button class="pri" id="gs" type="button">Salvar</button><button id="gd" type="button">Apagar chaves</button></div>
   </div>
+  <div class="card fold" id="elCard"><h5>Voz da ElevenLabs</h5>
+    <button type="button" id="el2" class="tog" data-keep="1" aria-pressed="false">Usar voz da ElevenLabs</button>
+    <p class="note" id="elT" data-keep="1">Desligada. Usando a voz própria do app.</p>
+    <label for="elk">Chave da ElevenLabs</label><input id="elk" type="password" placeholder="Cole a chave (API key)" autocomplete="off" spellcheck="false">
+    <label for="elv">ID da voz (Voice ID)</label><input id="elv" type="text" placeholder="Ex.: JBFqnCBsd6RMkjVDRZzb" autocomplete="off" spellcheck="false">
+    <label for="elm">Modelo</label><select id="elm"><option value="eleven_flash_v2_5">Flash 2.5 (mais rápido, gasta metade)</option><option value="eleven_multilingual_v2">Multilingual v2 (mais natural, mais lento)</option></select>
+    <div class="btns"><button class="pri" id="elS" type="button">Salvar e testar</button><button id="elD" type="button">Apagar</button></div>
+    <p class="note">Sem internet, sem créditos ou com erro, ele volta sozinho pra voz própria do app. A chave fica só no celular e não vai no backup.</p>
+  </div>
   <div class="card fold"><h5>Inteligência (modelos e especialidades)</h5>
 
     <label for="gm">Groq</label><select id="gm"><option value="llama-3.3-70b-versatile">Llama 3.3 70B (equilibrado)</option><option value="openai/gpt-oss-120b">GPT-OSS 120B (mais inteligente)</option><option value="llama-3.1-8b-instant">Llama 3.1 8B (mais rápido, mais limite)</option></select>
@@ -502,7 +511,28 @@ let piperOk=null;if(NATIVE&&NP.PiperTts){try{NP.PiperTts.init().then(r=>{piperOk
 const hist=ld('sz-hist',[]).slice(-16);let heard='',ctrl=null;const saveH=()=>sv('sz-hist',hist.slice(-16));
 function log(text,who){const d=document.createElement('div');d.className='m '+who;d.textContent=text;$('log').appendChild(d);$('log').scrollTop=1e9}
 let spRun=false,spGen=0,streamOff=0;setInterval(()=>{if(streamOff&&Date.now()-streamOff>10*60e3)streamOff=0},60e3);
-function speak(s){if(!voiceOn||!s)return Promise.resolve();s=s.slice(0,1900);
+/* ---------- voz da ElevenLabs (com volta automática pra voz do app) ---------- */
+let el=Object.assign({on:false,k:'',v:'',m:'eleven_flash_v2_5'},ld('sz-el',{})),elBlock=0,elAudio=null,elAvisou=false;
+const elOk=()=>el.on&&el.k&&el.v&&navigator.onLine!==false&&Date.now()>elBlock;
+async function elFetch(path,opt){const F=window.CapacitorWebFetch||fetch;return F('https://api.elevenlabs.io'+path,Object.assign({},opt,{headers:Object.assign({'xi-api-key':el.k},opt&&opt.headers||{})}))}
+function elSpeak(s){return new Promise(async(res,rej)=>{busy=1;if(!timerEnd&&!listening)$('st').textContent='Falando…';
+  const fim=ok=>{if(!spRun){busy=0;if(!timerEnd&&!listening)$('st').textContent=idleTxt()}ok?res():rej(new Error('eleven'))};
+  try{const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),8000);
+    const r=await elFetch('/v1/text-to-speech/'+encodeURIComponent(el.v)+'?output_format=mp3_44100_64',{method:'POST',signal:ctl.signal,headers:{'Content-Type':'application/json',Accept:'audio/mpeg'},
+      body:JSON.stringify({text:s.replace(/[*_#`]/g,''),model_id:el.m||'eleven_flash_v2_5',voice_settings:{stability:.5,similarity_boost:.8,style:0,use_speaker_boost:true}})});
+    clearTimeout(to);
+    if(!r.ok){let d='';try{d=JSON.stringify(await r.json())}catch(e){}
+      if(r.status===401&&/quota|credit/i.test(d)||r.status===402){elBlock=Date.now()+30*6e4;if(!elAvisou){elAvisou=true;show('Acabaram os créditos da ElevenLabs. Estou usando a voz do app.',true)}}
+      else if(r.status===401){elBlock=Date.now()+10*6e4;elStatus('Chave da ElevenLabs inválida.')}
+      else if(r.status===404||r.status===400&&/voice/i.test(d)){elBlock=Date.now()+10*6e4;elStatus('ID da voz não encontrado.')}
+      else elBlock=Date.now()+60e3;
+      logErr('eleven',new Error('http '+r.status+' '+d.slice(0,120)));return fim(false)}
+    const url=URL.createObjectURL(await r.blob());if(elAudio){try{elAudio.pause()}catch(e){}}
+    const a=new Audio(url);elAudio=a;let ok=false;const g=setTimeout(()=>{try{a.pause()}catch(e){}URL.revokeObjectURL(url);fim(true)},4000+s.length*120);
+    a.onended=()=>{clearTimeout(g);URL.revokeObjectURL(url);ok=true;fim(true)};a.onerror=()=>{clearTimeout(g);URL.revokeObjectURL(url);fim(false)};a.onpause=()=>{if(!ok&&a.currentTime<(a.duration||1e9)){clearTimeout(g);fim(true)}};
+    await a.play()}catch(e){logErr('eleven',e);fim(false)}})}
+function speak(s){if(!voiceOn||!s)return Promise.resolve();if(elOk())return elSpeak(s.slice(0,1900)).catch(()=>speakLocal(s));return speakLocal(s)}
+function speakLocal(s){if(!voiceOn||!s)return Promise.resolve();s=s.slice(0,1900);
   if(NATIVE){const T=NP.TextToSpeech,PT=NP.PiperTts;busy=1;if(!timerEnd&&!listening)$('st').textContent='Falando…';
     const sys=()=>T.stop().catch(()=>{}).then(()=>T.speak({text:s,lang:'pt-BR',rate:1.05,pitch:.95}));
     // limite de tempo: se a voz própria travar, para ela e usa a voz do celular
@@ -515,7 +545,7 @@ function speak(s){if(!voiceOn||!s)return Promise.resolve();s=s.slice(0,1900);
     return run.catch(()=>{}).then(()=>{clearTimeout(guard);done()})}
   if(tts){return tts.speak(s,{voice:'glassy',language:'pt-BR'}).catch(()=>{})}
   busy=1;try{const u=new SpeechSynthesisUtterance(s);u.lang='pt-BR';u.rate=1.05;u.pitch=.9;u.onstart=()=>{busy=1;if(!timerEnd)$('st').textContent='Falando…'};u.onend=()=>{busy=0;if(!timerEnd)$('st').textContent=idleTxt()};speechSynthesis.cancel();speechSynthesis.speak(u);setTimeout(()=>{if(!speechSynthesis.speaking)busy=0},Math.max(3000,s.length*90))}catch(e){busy=0}}
-function stopSpeak(){spGen++;spRun=false;if(NATIVE){try{NP.PiperTts&&NP.PiperTts.stop().catch(()=>{})}catch(e){}NP.TextToSpeech.stop().catch(()=>{});return}try{tts&&tts.stop()}catch(e){}try{speechSynthesis.cancel()}catch(e){}}
+function stopSpeak(){spGen++;spRun=false;if(elAudio){try{elAudio.pause()}catch(e){}elAudio=null}if(NATIVE){try{NP.PiperTts&&NP.PiperTts.stop().catch(()=>{})}catch(e){}NP.TextToSpeech.stop().catch(()=>{});return}try{tts&&tts.stop()}catch(e){}try{speechSynthesis.cancel()}catch(e){}}
 function idleTxt(){let aus=false,w=false;try{aus=!!(autoSt&&autoSt.ausente)}catch(e){}try{w=NATIVE?!!bgOn:!!(wakeOn&&wakeRun)}catch(e){}
   const st=$('st');if(st){st.classList.toggle('aus',aus);st.classList.toggle('idle-off',!aus&&!w)}
   return aus?'Modo ausente · toque pra voltar':w?'Ouvindo em silêncio':'Pronto'}
@@ -1026,6 +1056,17 @@ async function autoIntent(raw){const q=norm(raw).replace(/[.!?,]/g,'').replace(/
   return null}
 autoRefresh().then(()=>{const pd=agPend();if(pd.length)setTimeout(()=>show('📅 '+(pd.length===1?'1 compromisso':pd.length+' compromissos')+' esperando sua aprovação em Configurações > WhatsApp.',true),1500);else if(autoSt.ausente)setTimeout(()=>show('Modo ausente ligado. Diga “voltei” pra desligar.',true),1500)});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)autoRefresh()});
+
+function elStatus(t){$('elT').textContent=t}
+function elUI(){$('el2').setAttribute('aria-pressed',!!el.on);$('elm').value=el.m||'eleven_flash_v2_5';$('elk').value='';$('elk').placeholder=el.k?'Salva ✓ (cole outra pra trocar)':'Cole a chave (API key)';if(!$('elv').matches(':focus'))$('elv').value=el.v||'';
+  if(!el.on)elStatus('Desligada. Usando a voz própria do app.');else if(!el.k||!el.v)elStatus('Falta a chave ou o ID da voz. Toque em Mostrar mais.');else if(Date.now()<elBlock)elStatus('Pausada agora (erro ou créditos). Usando a voz do app.');else elStatus('Ligada ✓'+(el.cred?' · '+el.cred:''))}
+async function elCreditos(){if(!el.k)return;try{const r=await elFetch('/v1/user/subscription',{});if(!r.ok)return;const j=await r.json();if(j&&j.character_limit){const rest=Math.max(0,j.character_limit-j.character_count);el.cred='restam '+rest.toLocaleString('pt-BR')+' de '+j.character_limit.toLocaleString('pt-BR')+' créditos';sv('sz-el',el);elUI()}}catch(e){}}
+$('el2').addEventListener('click',()=>{el.on=!el.on;elBlock=0;sv('sz-el',el);elUI();if(el.on&&(!el.k||!el.v)){const c=$('elCard');c.classList.add('open');const b=c.querySelector('.more');if(b)b.textContent='Mostrar menos ‹'}});
+$('elS').addEventListener('click',async()=>{const k=$('elk').value.trim(),v=$('elv').value.trim();if(k)el.k=k;if(v)el.v=v.replace(/^.*voice[_-]?id[=:\s]*/i,'');el.m=$('elm').value;el.on=true;elBlock=0;sv('sz-el',el);elUI();
+  if(!el.k||!el.v)return elStatus('Cole a chave e o ID da voz.');elStatus('Testando…');try{await elSpeak('Olá, chefe Renato. Essa é a minha nova voz.');elStatus('Funcionando ✓');elCreditos()}catch(e){if(!/inválida|não encontrado/.test($('elT').textContent))elStatus('Não consegui falar com a ElevenLabs. Confira a chave, o ID da voz e a internet.')}});
+$('elm').addEventListener('change',()=>{el.m=$('elm').value;sv('sz-el',el)});
+$('elD').addEventListener('click',()=>{el={on:false,k:'',v:'',m:'eleven_flash_v2_5'};try{localStorage.removeItem('sz-el')}catch(e){}$('elv').value='';elUI()});
+elUI();setTimeout(()=>{if(el.on)elCreditos()},5000);
 /* ---------- Tudo funcionando? ---------- */
 async function saude(){let n={};const W=NATIVE?NP.WakeWord:null;if(W){try{n=await W.saude()}catch(e){}}
   let aus=false,ar=false;try{aus=autoSt.ausente;ar=autoSt.ativo}catch(e){}
@@ -1084,7 +1125,7 @@ function drawErrs(){const ul=$('errL');ul.replaceChildren(...(errs.length?errs.s
 $('errC').addEventListener('click',async()=>{const txt='GOAT v'+(myBuild||'?')+' · '+navigator.userAgent+'\n'+errs.map(x=>new Date(x.t).toISOString()+' '+x.onde+': '+x.msg).join('\n');try{await navigator.clipboard.writeText(txt);show('Registro copiado. É só colar na conversa com o Claude.',true)}catch(e){show('Não consegui copiar.',true)}});
 $('errX').addEventListener('click',()=>{errs=[];sv('sz-errs',errs);drawErrs()});
 /* ---------- backup ---------- */
-const BK_SKIP=/^sz-(groq|anth|errs|updtold|ntread|newsday)$/;
+const BK_SKIP=/^sz-(groq|anth|el|errs|updtold|ntread|newsday)$/;
 $('bkE').addEventListener('click',async()=>{const d={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(/^sz-/.test(k)&&!BK_SKIP.test(k))d[k]=localStorage.getItem(k)}
   const txt='GOATBACKUP1:'+btoa(unescape(encodeURIComponent(JSON.stringify({v:1,em:Date.now(),d}))));
   try{await navigator.clipboard.writeText(txt);show('Backup copiado. Guarde no Google Keep, Drive ou mande pra você mesmo no WhatsApp.',true)}catch(e){$('bkT').hidden=false;$('bkT').value=txt;show('Copie o texto do backup.',true)}});
